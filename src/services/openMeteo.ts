@@ -500,7 +500,8 @@ export async function fetchRainViewerFrames(): Promise<RainViewerData | null> {
 export async function fetchSpatialWeatherGrid(
   bounds: { minLat: number; maxLat: number; minLon: number; maxLon: number },
   includeAqi = false,
-  gridSize = 7
+  gridSize = 7,
+  signal?: AbortSignal
 ): Promise<SpatialGridData | null> {
   try {
     const minLat = Math.max(-80, Math.min(80, bounds.minLat));
@@ -550,9 +551,11 @@ export async function fetchSpatialWeatherGrid(
           };
           hourly?: { uv_index?: (number | null)[] };
         }>
-      >(weatherUrl, 12000),
+      >(weatherUrl, 12000, signal),
       aqiUrl
-        ? fetchJson<Array<{ current?: { us_aqi?: number | null } }>>(aqiUrl, 10000).catch(() => null)
+        ? fetchJson<Array<{ current?: { us_aqi?: number | null } }>>(aqiUrl, 10000, signal).catch(
+            () => null
+          )
         : Promise.resolve(null),
     ]);
 

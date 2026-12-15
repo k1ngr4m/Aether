@@ -439,18 +439,35 @@ export const WeatherSky3D: React.FC<WeatherSky3DProps> = ({
     };
     window.addEventListener('resize', onResize);
 
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let isDeepScrolled = false;
+    const onScrollPassive = () => {
+      isDeepScrolled = window.scrollY > window.innerHeight * 0.85;
+    };
+    window.addEventListener('scroll', onScrollPassive, { passive: true });
+    onScrollPassive();
+
     let rafId = 0;
     let lastTime = performance.now();
+    let lastRenderTime = 0;
     let lightningTimer = 2.5;
     let lightningFlash = 0;
 
     const animate = (now: number) => {
-      rafId = requestAnimationFrame(animate);
+      if (!prefersReducedMotion) {
+        rafId = requestAnimationFrame(animate);
+      }
       if (document.hidden) {
         lastTime = now;
         return;
       }
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      // Adaptive GPU power saving: throttle background sky to ~20fps once scrolled deep past Hero
+      const minIntervalMs = isDeepScrolled ? 50 : 0;
+      if (minIntervalMs > 0 && now - lastRenderTime < minIntervalMs) {
+        return;
+      }
+      lastRenderTime = now;
+      const dt = Math.min(0.06, (now - lastTime) / 1000);
       lastTime = now;
       const elapsed = now * 0.001;
 
@@ -570,7 +587,13 @@ export const WeatherSky3D: React.FC<WeatherSky3DProps> = ({
       cancelAnimationFrame(rafId);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onScrollPassive);
       skyGeoDispose(skyDome, starGeo, rainGeo, snowGeo, boltGeo);
+      starMat.dispose();
+      rainMat.dispose();
+      snowMat.dispose();
+      boltMat.dispose();
+      clouds.forEach((c) => (c.sprite.material as THREE.Material).dispose());
       cloudTex.dispose();
       snowTex.dispose();
       renderer.dispose();

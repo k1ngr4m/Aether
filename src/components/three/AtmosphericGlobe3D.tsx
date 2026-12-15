@@ -563,10 +563,17 @@ export const AtmosphericGlobe3D: React.FC<AtmosphericGlobe3DProps> = ({
       dayMap.dispose();
       nightMap.dispose();
       bgStarsGeo.dispose();
-      earthMesh.geometry.dispose();
-      earthMat.dispose();
-      atmosMesh.geometry.dispose();
-      atmosMat.dispose();
+      (bgStars.material as THREE.Material).dispose();
+      scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
+          obj.geometry.dispose();
+          if (Array.isArray(obj.material)) {
+            obj.material.forEach((m) => m.dispose());
+          } else {
+            obj.material.dispose();
+          }
+        }
+      });
       renderer.dispose();
       if (dom.parentNode === el) el.removeChild(dom);
     };

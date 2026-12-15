@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { WarningCircle, Code, Key, ArrowClockwise } from '@phosphor-icons/react';
 import type {
   ExternalApiKeys,
@@ -17,13 +17,26 @@ import { FEATURED_LOCATIONS, resolveEffectiveScene } from './utils/weatherMeta';
 import { WeatherSky3D } from './components/three/WeatherSky3D';
 import { TopControlIsland } from './components/nav/TopControlIsland';
 import { HeroObservatory } from './components/sections/HeroObservatory';
-import { WeatherMapDeck } from './components/map/WeatherMapDeck';
 import { ForecastExplorer } from './components/sections/ForecastExplorer';
-import { UpperAirAndModels } from './components/sections/UpperAirAndModels';
-import { EnvironmentHydroDeck } from './components/sections/EnvironmentHydroDeck';
-import { ApiKeysDrawer } from './components/modals/ApiKeysDrawer';
-import { RawTelemetryModal } from './components/modals/RawTelemetryModal';
 import { TransitionLoader } from './components/common/TransitionLoader';
+
+const WeatherMapDeck = lazy(() =>
+  import('./components/map/WeatherMapDeck').then((m) => ({ default: m.WeatherMapDeck }))
+);
+const UpperAirAndModels = lazy(() =>
+  import('./components/sections/UpperAirAndModels').then((m) => ({ default: m.UpperAirAndModels }))
+);
+const EnvironmentHydroDeck = lazy(() =>
+  import('./components/sections/EnvironmentHydroDeck').then((m) => ({
+    default: m.EnvironmentHydroDeck,
+  }))
+);
+const ApiKeysDrawer = lazy(() =>
+  import('./components/modals/ApiKeysDrawer').then((m) => ({ default: m.ApiKeysDrawer }))
+);
+const RawTelemetryModal = lazy(() =>
+  import('./components/modals/RawTelemetryModal').then((m) => ({ default: m.RawTelemetryModal }))
+);
 
 const STORAGE_KEYS = {
   favorites: 'aether_weather_favorites_v1',
@@ -518,32 +531,57 @@ export function App() {
               onChangeSceneOverride={setSceneOverride}
             />
 
-            <WeatherMapDeck
-              latitude={bundle.location.latitude}
-              longitude={bundle.location.longitude}
-              locationName={bundle.location.name}
-              pressureProfile={bundle.pressureLevels?.currentProfile}
-              apiKeys={apiKeys}
-              onSelectCoordinates={handleSelectCoordinates}
-              onOpenApiKeys={() => setApiDrawerOpen(true)}
-            />
+            <Suspense
+              fallback={
+                <div className="bezel-outer">
+                  <div className="bezel-inner h-[560px] skeleton-shimmer" />
+                </div>
+              }
+            >
+              <WeatherMapDeck
+                latitude={bundle.location.latitude}
+                longitude={bundle.location.longitude}
+                locationName={bundle.location.name}
+                pressureProfile={bundle.pressureLevels?.currentProfile}
+                apiKeys={apiKeys}
+                onSelectCoordinates={handleSelectCoordinates}
+                onOpenApiKeys={() => setApiDrawerOpen(true)}
+              />
+            </Suspense>
 
             <ForecastExplorer forecast={bundle.forecast} units={units} />
 
-            <UpperAirAndModels
-              pressureLevels={bundle.pressureLevels}
-              multiModel={bundle.multiModel}
-              units={units}
-              loadingPressure={streamProgress.pending.includes('pressureLevels')}
-              loadingModels={streamProgress.pending.includes('multiModel')}
-            />
+            <Suspense
+              fallback={
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                  <div className="xl:col-span-6 h-[420px] rounded-[1.65rem] skeleton-shimmer" />
+                  <div className="xl:col-span-6 h-[420px] rounded-[1.65rem] skeleton-shimmer" />
+                </div>
+              }
+            >
+              <UpperAirAndModels
+                pressureLevels={bundle.pressureLevels}
+                multiModel={bundle.multiModel}
+                units={units}
+                loadingPressure={streamProgress.pending.includes('pressureLevels')}
+                loadingModels={streamProgress.pending.includes('multiModel')}
+              />
+            </Suspense>
 
-            <EnvironmentHydroDeck
-              bundle={bundle}
-              units={units}
-              pendingModules={streamProgress.pending}
-              onSelectLocation={handleSelectLocation}
-            />
+            <Suspense
+              fallback={
+                <div className="bezel-outer">
+                  <div className="bezel-inner h-[420px] skeleton-shimmer" />
+                </div>
+              }
+            >
+              <EnvironmentHydroDeck
+                bundle={bundle}
+                units={units}
+                pendingModules={streamProgress.pending}
+                onSelectLocation={handleSelectLocation}
+              />
+            </Suspense>
 
             {/* Observatory Footer & Data Provenance */}
             <footer className="border-t border-white/10 pt-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-xs text-slate-400">
@@ -579,19 +617,27 @@ export function App() {
         )}
       </main>
 
-      {/* Modals / Drawers */}
-      <ApiKeysDrawer
-        open={apiDrawerOpen}
-        apiKeys={apiKeys}
-        onSave={handleSaveApiKeys}
-        onClose={() => setApiDrawerOpen(false)}
-      />
+      {/* Modals / Drawers (loaded on-demand only when opened) */}
+      {apiDrawerOpen && (
+        <Suspense fallback={null}>
+          <ApiKeysDrawer
+            open={apiDrawerOpen}
+            apiKeys={apiKeys}
+            onSave={handleSaveApiKeys}
+            onClose={() => setApiDrawerOpen(false)}
+          />
+        </Suspense>
+      )}
 
-      <RawTelemetryModal
-        open={rawModalOpen}
-        bundle={bundle}
-        onClose={() => setRawModalOpen(false)}
-      />
+      {rawModalOpen && (
+        <Suspense fallback={null}>
+          <RawTelemetryModal
+            open={rawModalOpen}
+            bundle={bundle}
+            onClose={() => setRawModalOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
