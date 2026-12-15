@@ -1,10 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { X, DownloadSimple, Code, MagnifyingGlass } from '@phosphor-icons/react';
 import type { FullWeatherBundle } from '../../types/weather';
+import type { QWeatherLocationData } from '../../types/qweather';
+import { getForecastModelMeta } from '../../services/openMeteo';
 
 interface RawTelemetryModalProps {
   open: boolean;
   bundle: FullWeatherBundle | null;
+  qweatherData?: QWeatherLocationData | null;
   onClose: () => void;
 }
 
@@ -18,6 +21,7 @@ interface MetricRow {
 export const RawTelemetryModal: React.FC<RawTelemetryModalProps> = ({
   open,
   bundle,
+  qweatherData,
   onClose,
 }) => {
   const [filter, setFilter] = useState('');
@@ -25,7 +29,15 @@ export const RawTelemetryModal: React.FC<RawTelemetryModalProps> = ({
   const rows = useMemo<MetricRow[]>(() => {
     if (!bundle) return [];
     const list: MetricRow[] = [];
-    const { forecast, airQuality, marine, pressureLevels, flood } = bundle;
+    const { forecast, airQuality, marine, pressureLevels, flood, modelId } = bundle;
+    const modelMeta = getForecastModelMeta(modelId);
+
+    list.push({
+      category: 'Model 气象模型',
+      key: 'models',
+      value: `${modelMeta.name} (${modelId})`,
+      unit: `${modelMeta.resolution}`,
+    });
 
     // 1. Current Forecast
     for (const [k, v] of Object.entries(forecast.current)) {
@@ -109,8 +121,77 @@ export const RawTelemetryModal: React.FC<RawTelemetryModalProps> = ({
       });
     }
 
+    // 8. QWeather Free APIs (when configured)
+    if (qweatherData) {
+      if (qweatherData.geoLocation) {
+        const g = qweatherData.geoLocation;
+        list.push({
+          category: 'QWeather GeoAPI',
+          key: 'location_id / adm',
+          value: `${g.id} · ${g.country} ${g.adm1} ${g.adm2} ${g.name}`,
+          unit: g.tz,
+        });
+      }
+      if (qweatherData.now) {
+        const n = qweatherData.now;
+        list.push(
+          { category: `QWeather 实况 (${n.sourceVersion})`, key: 'temp / feelsLike', value: `${n.temp} / ${n.feelsLike}`, unit: '°C' },
+          { category: `QWeather 实况 (${n.sourceVersion})`, key: 'condition', value: `${n.conditionText} (#${n.conditionCode})`, unit: '' },
+          { category: `QWeather 实况 (${n.sourceVersion})`, key: 'wind', value: `${n.windDir} ${n.windScale} (${n.windSpeedKmh} km/h)`, unit: 'km/h' },
+          { category: `QWeather 实况 (${n.sourceVersion})`, key: 'humidity / pressure / vis', value: `${n.humidity}% / ${n.pressureHpa} hPa / ${n.visibilityKm ?? '--'} km`, unit: '' }
+        );
+      }
+      if (qweatherData.alerts) {
+        list.push({
+          category: 'QWeather 灾害预警',
+          key: 'active_alerts',
+          value: qweatherData.alerts.alerts.length
+            ? qweatherData.alerts.alerts.map((a) => a.headline).join(' | ')
+            : '当前无生效预警',
+          unit: `${qweatherData.alerts.alerts.length} 条`,
+        });
+      }
+      if (qweatherData.minutely) {
+        list.push({
+          category: 'QWeather 5分钟降水',
+          key: 'summary',
+          value: qweatherData.minutely.summary,
+          unit: `${qweatherData.minutely.minutely.length} 点`,
+        });
+      }
+      if (qweatherData.indices?.daily?.length) {
+        for (const idx of qweatherData.indices.daily) {
+          list.push({
+            category: 'QWeather 生活指数',
+            key: idx.name,
+            value: `${idx.category} (Lv.${idx.level})`,
+            unit: idx.date,
+          });
+        }
+      }
+      if (qweatherData.airQuality?.current?.indexes?.length) {
+        for (const aqi of qweatherData.airQuality.current.indexes) {
+          list.push({
+            category: 'QWeather 空气质量',
+            key: `${aqi.name} (${aqi.code})`,
+            value: `${aqi.aqiDisplay} · ${aqi.category}`,
+            unit: aqi.primaryPollutant?.name ?? '',
+          });
+        }
+      }
+      if (qweatherData.astronomy?.solarAngle) {
+        const s = qweatherData.astronomy.solarAngle;
+        list.push({
+          category: 'QWeather 天文历算',
+          key: 'solar_elevation / azimuth / solarHour',
+          value: `${s.solarElevationAngle}° / ${s.solarAzimuthAngle}° / ${s.solarHour}`,
+          unit: 'deg',
+        });
+      }
+    }
+
     return list;
-  }, [bundle]);
+  }, [bundle, qweatherData]);
 
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -125,12 +206,15 @@ export const RawTelemetryModal: React.FC<RawTelemetryModalProps> = ({
 
   if (!open || !bundle) return null;
 
+  const modelMeta = getForecastModelMeta(bundle.modelId);
+
   const handleDownloadJson = () => {
-    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+    const payload = qweatherData ? { ...bundle, qweather: qweatherData } : bundle;
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `aether-weather-${bundle.location.latitude.toFixed(3)}-${bundle.location.longitude.toFixed(3)}.json`;
+    a.download = `aether-weather-${bundle.modelId}-${bundle.location.latitude.toFixed(3)}-${bundle.location.longitude.toFixed(3)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -146,7 +230,7 @@ export const RawTelemetryModal: React.FC<RawTelemetryModalProps> = ({
                 Open-Meteo 全量原始接口指标矩阵 ({rows.length} 项实时变量)
               </h3>
               <p className="font-mono text-[11px] text-slate-400">
-                {bundle.location.name} · {bundle.location.latitude.toFixed(4)}, {bundle.location.longitude.toFixed(4)}
+                {bundle.location.name} · {bundle.location.latitude.toFixed(4)}, {bundle.location.longitude.toFixed(4)} · 模型: {modelMeta.name} ({bundle.modelId})
               </p>
             </div>
           </div>

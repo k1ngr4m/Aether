@@ -165,7 +165,7 @@ pnpm preview
 |---|---|---|
 | **OpenWeatherMap (OWM)** | 在地图台立即激活 OWM 原生全球降水、云图与温度瓦片图层 | [注册并获取 My API Keys](https://home.openweathermap.org/users/sign_up) |
 | **Mapbox** | 预留扩展 3D DEM 地形与高清混合卫星底图 | [注册并获取 Public Token](https://account.mapbox.com/auth/signup/) |
-| **和风天气 QWeather** | 预留扩展中国气象局官方灾害预警与生活指数 | [控制台免费订阅](https://console.qweather.com/) |
+| **和风天气 QWeather** | 接入 8 大免费基础服务（50,000 次/月）：GeoAPI 城市与景区检索、实况/48h/7日预报、5 分钟降水、官方灾害预警、16 项生活指数、多标 AQI、天文历算与 10 日时光机（不含辐照/海洋/热带气旋） | [控制台免费订阅](https://console.qweather.com/) |
 | **WAQI** | 预留扩展全球 30,000+ 实体地面环保监测站实测 AQI | [免费申请 Token](https://aqicn.org/data-platform/token/) |
 
 ---

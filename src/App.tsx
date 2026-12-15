@@ -2,14 +2,36 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import { WarningCircle, Code, Key, ArrowClockwise } from '@phosphor-icons/react';
 import type {
   ExternalApiKeys,
+  ForecastModelId,
   FullWeatherBundle,
   LocationPoint,
   SceneOverride,
   UnitSettings,
 } from './types/weather';
+import type { QWeatherConfig, QWeatherLocationData } from './types/qweather';
 import {
+  clearQWeatherCache,
+  fmtQwCoord,
+  fmtQwLonLat,
+  isQWeatherConfigured,
+  qweatherCityLookup,
+  qweatherFetchAirQuality,
+  qweatherFetchAlerts,
+  qweatherFetchAstronomy,
+  qweatherFetchDaily,
+  qweatherFetchHourly,
+  qweatherFetchIndices,
+  qweatherFetchMinutely,
+  qweatherFetchNow,
+  qweatherPoiRange,
+} from './services/qweather';
+import {
+  fetchCoreForecast,
   getCachedWeatherBundle,
+  getForecastModelMeta,
+  isValidForecastModel,
   reverseGeocode,
+  setCachedWeatherBundle,
   streamWeatherBundle,
   type StreamProgressState,
 } from './services/openMeteo';
@@ -31,6 +53,11 @@ const EnvironmentHydroDeck = lazy(() =>
     default: m.EnvironmentHydroDeck,
   }))
 );
+const QWeatherObservatoryDeck = lazy(() =>
+  import('./components/sections/QWeatherObservatoryDeck').then((m) => ({
+    default: m.QWeatherObservatoryDeck,
+  }))
+);
 const ApiKeysDrawer = lazy(() =>
   import('./components/modals/ApiKeysDrawer').then((m) => ({ default: m.ApiKeysDrawer }))
 );
@@ -44,6 +71,7 @@ const STORAGE_KEYS = {
   units: 'aether_weather_units_v1',
   apiKeys: 'aether_weather_apikeys_v1',
   lastLocation: 'aether_weather_last_loc_v1',
+  forecastModel: 'aether_weather_model_v1',
 };
 
 const DEFAULT_UNITS: UnitSettings = {
@@ -57,6 +85,7 @@ const DEFAULT_API_KEYS: ExternalApiKeys = {
   openWeatherMap: '',
   mapbox: '',
   qweather: '',
+  qweatherHost: '',
   waqi: '',
 };
 
@@ -112,6 +141,19 @@ function getInitialLocation(): LocationPoint {
   return FEATURED_LOCATIONS[0];
 }
 
+function getInitialForecastModel(): ForecastModelId {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = params.get('model');
+    if (isValidForecastModel(fromUrl)) return fromUrl;
+    const saved = window.localStorage.getItem(STORAGE_KEYS.forecastModel);
+    if (isValidForecastModel(saved)) return saved;
+  } catch {
+    // ignore storage/url errors
+  }
+  return 'best_match';
+}
+
 function isPlaceholderLocation(loc: LocationPoint): boolean {
   return (
     loc.name.startsWith('坐标 ') ||
@@ -124,7 +166,7 @@ function isSameCoords(a: { latitude: number; longitude: number }, b: { latitude:
   return Math.abs(a.latitude - b.latitude) < 0.002 && Math.abs(a.longitude - b.longitude) < 0.002;
 }
 
-function persistLocationUrl(loc: LocationPoint) {
+function persistLocationUrl(loc: LocationPoint, modelId: ForecastModelId) {
   try {
     if (!isPlaceholderLocation(loc)) {
       window.localStorage.setItem(STORAGE_KEYS.lastLocation, JSON.stringify(loc));
@@ -133,6 +175,11 @@ function persistLocationUrl(loc: LocationPoint) {
     url.searchParams.set('lat', loc.latitude.toFixed(4));
     url.searchParams.set('lon', loc.longitude.toFixed(4));
     url.searchParams.set('name', loc.name);
+    if (modelId !== 'best_match') {
+      url.searchParams.set('model', modelId);
+    } else {
+      url.searchParams.delete('model');
+    }
     window.history.replaceState({}, '', url.toString());
   } catch {
     // ignore storage/history errors
@@ -158,13 +205,32 @@ export function App() {
   const [apiKeys, setApiKeys] = useState<ExternalApiKeys>(() =>
     loadJson<ExternalApiKeys>(STORAGE_KEYS.apiKeys, DEFAULT_API_KEYS)
   );
+  const [forecastModel, setForecastModel] = useState<ForecastModelId>(getInitialForecastModel);
   const [sceneOverride, setSceneOverride] = useState<SceneOverride>('auto');
 
   const [apiDrawerOpen, setApiDrawerOpen] = useState(false);
   const [rawModalOpen, setRawModalOpen] = useState(false);
 
+  // QWeather Free API State
+  const [qweatherData, setQweatherData] = useState<QWeatherLocationData | null>(null);
+  const [qweatherLoading, setQweatherLoading] = useState<Record<string, boolean>>({});
+  const [qweatherRefreshTick, setQweatherRefreshTick] = useState(0);
+  const qweatherAbortRef = useRef<AbortController | null>(null);
+  const qweatherDataRef = useRef<QWeatherLocationData | null>(null);
+  qweatherDataRef.current = qweatherData;
+
+  const qweatherConfig = useMemo<QWeatherConfig>(
+    () => ({
+      apiKey: apiKeys.qweather,
+      apiHost: apiKeys.qweatherHost,
+    }),
+    [apiKeys.qweather, apiKeys.qweatherHost]
+  );
+
   const activeAbortRef = useRef<AbortController | null>(null);
   const resolvedLocationRef = useRef<LocationPoint | null>(null);
+  const forecastModelRef = useRef<ForecastModelId>(forecastModel);
+  forecastModelRef.current = forecastModel;
 
   const recordHistory = useCallback((loc: LocationPoint) => {
     setSearchHistory((prev) => {
@@ -220,7 +286,12 @@ export function App() {
   }, []);
 
   const loadWeatherForLocation = useCallback(
-    async (loc: LocationPoint, options?: { forceRefresh?: boolean }) => {
+    async (
+      loc: LocationPoint,
+      options?: { forceRefresh?: boolean; modelId?: ForecastModelId }
+    ) => {
+      const targetModel = options?.modelId ?? forecastModelRef.current;
+
       // Cancel any previous in-flight location switch immediately
       activeAbortRef.current?.abort();
       const controller = new AbortController();
@@ -237,7 +308,7 @@ export function App() {
 
       // Instant 0ms SWR Cache Hit!
       if (!options?.forceRefresh) {
-        const cached = getCachedWeatherBundle(loc.latitude, loc.longitude);
+        const cached = getCachedWeatherBundle(loc.latitude, loc.longitude, targetModel);
         if (cached) {
           const preferCachedName =
             isPlaceholderLocation(loc) && !isPlaceholderLocation(cached.bundle.location);
@@ -253,7 +324,7 @@ export function App() {
           }
           setBundle({ ...cached.bundle, location: mergedLoc });
           setLocation(mergedLoc);
-          persistLocationUrl(mergedLoc);
+          persistLocationUrl(mergedLoc, targetModel);
           if (cached.isFresh) {
             setStreamProgress(IDLE_PROGRESS);
             return;
@@ -288,9 +359,10 @@ export function App() {
 
               setBundle({ ...partial, location: latestLoc });
               setLocation(latestLoc);
-              persistLocationUrl(latestLoc);
+              persistLocationUrl(latestLoc, targetModel);
             },
           },
+          targetModel,
           controller.signal
         );
       } catch (err) {
@@ -329,7 +401,7 @@ export function App() {
             timezone: cur.timezone ?? resolved.timezone,
           };
           resolvedLocationRef.current = enriched;
-          persistLocationUrl(enriched);
+          persistLocationUrl(enriched, forecastModelRef.current);
           return enriched;
         });
         setBundle((prev) => {
@@ -428,13 +500,296 @@ export function App() {
     window.localStorage.setItem(STORAGE_KEYS.units, JSON.stringify(next));
   }, []);
 
+  const handleChangeModel = useCallback(
+    async (nextModel: ForecastModelId) => {
+      if (nextModel === forecastModelRef.current) return;
+      forecastModelRef.current = nextModel;
+      setForecastModel(nextModel);
+      try {
+        window.localStorage.setItem(STORAGE_KEYS.forecastModel, nextModel);
+      } catch {
+        // ignore storage errors
+      }
+      persistLocationUrl(location, nextModel);
+
+      const meta = getForecastModelMeta(nextModel);
+
+      // 0ms instant switch when cached for this location + model
+      const cached = getCachedWeatherBundle(location.latitude, location.longitude, nextModel);
+      if (cached && cached.isFresh) {
+        setError(null);
+        setBundle({ ...cached.bundle, location });
+        setStreamProgress(IDLE_PROGRESS);
+        showToast(`已切换气象模型：${meta.name}`);
+        return;
+      }
+
+      // Fast path: if secondary modules for this location are already loaded, only refetch core forecast
+      if (bundle && isSameCoords(bundle.location, location) && streamProgress.phase === 'idle') {
+        activeAbortRef.current?.abort();
+        const controller = new AbortController();
+        activeAbortRef.current = controller;
+        setError(null);
+        setStreamProgress({
+          phase: 'core',
+          completed: 0,
+          total: 1,
+          pending: ['forecast'],
+          targetName: `${location.name} · ${meta.shortName}`,
+        });
+
+        try {
+          const nextForecast = await fetchCoreForecast(
+            location.latitude,
+            location.longitude,
+            nextModel,
+            controller.signal
+          );
+          if (controller.signal.aborted) return;
+          const nextBundle: FullWeatherBundle = {
+            ...bundle,
+            location: {
+              ...location,
+              elevation: nextForecast.elevation ?? location.elevation,
+              timezone: nextForecast.timezone ?? location.timezone,
+            },
+            modelId: nextModel,
+            forecast: nextForecast,
+            fetchedAt: Date.now(),
+          };
+          setCachedWeatherBundle(nextBundle);
+          setBundle(nextBundle);
+          setStreamProgress(IDLE_PROGRESS);
+          showToast(`已切换气象模型：${meta.name}`);
+        } catch (err) {
+          if ((err as Error)?.name === 'AbortError') return;
+          setStreamProgress(IDLE_PROGRESS);
+          setError(err instanceof Error ? err.message : '气象模型切换失败，请稍后重试');
+        }
+        return;
+      }
+
+      // Fallback: full streaming fetch if location data isn't settled yet
+      loadWeatherForLocation(location, { modelId: nextModel });
+      showToast(`正在切换气象模型：${meta.name}`);
+    },
+    [bundle, loadWeatherForLocation, location, showToast, streamProgress.phase]
+  );
+
   const handleSaveApiKeys = useCallback((next: ExternalApiKeys) => {
     setApiKeys(next);
     window.localStorage.setItem(STORAGE_KEYS.apiKeys, JSON.stringify(next));
+    clearQWeatherCache();
   }, []);
 
+  // QWeather Core Streaming Effect (fires when QWeather Host + Key configured & location changes)
+  const qwCoordKey = `${fmtQwCoord(location.latitude)},${fmtQwCoord(location.longitude)}`;
+
+  useEffect(() => {
+    if (!isQWeatherConfigured(qweatherConfig)) {
+      qweatherAbortRef.current?.abort();
+      setQweatherData(null);
+      setQweatherLoading({});
+      return;
+    }
+
+    qweatherAbortRef.current?.abort();
+    const controller = new AbortController();
+    qweatherAbortRef.current = controller;
+
+    const lat = location.latitude;
+    const lon = location.longitude;
+
+    setQweatherLoading({ core: true });
+    setQweatherData({
+      coordKey: qwCoordKey,
+      geoLocation: null,
+      now: null,
+      hourly: [],
+      daily: [],
+      minutely: null,
+      alerts: null,
+      indices: null,
+      airQuality: null,
+      astronomy: null,
+      nearbyPois: [],
+      fetchedModules: {
+        core: false,
+        forecast: false,
+        airQuality: false,
+        astronomy: false,
+        poi: false,
+      },
+      error: null,
+      fetchedAt: Date.now(),
+    });
+
+    (async () => {
+      const [geoRes, nowRes, alertRes, minRes, idxRes] = await Promise.allSettled([
+        qweatherCityLookup(qweatherConfig, fmtQwLonLat(lon, lat), {
+          number: 1,
+          signal: controller.signal,
+        }),
+        qweatherFetchNow(qweatherConfig, lat, lon, controller.signal),
+        qweatherFetchAlerts(qweatherConfig, lat, lon, controller.signal),
+        qweatherFetchMinutely(qweatherConfig, lat, lon, controller.signal),
+        qweatherFetchIndices(qweatherConfig, lat, lon, '1d', controller.signal),
+      ]);
+
+      if (controller.signal.aborted) return;
+
+      const geoLocation =
+        geoRes.status === 'fulfilled' ? geoRes.value[0] ?? null : null;
+      const now = nowRes.status === 'fulfilled' ? nowRes.value : null;
+      const alerts = alertRes.status === 'fulfilled' ? alertRes.value : null;
+      const minutely = minRes.status === 'fulfilled' ? minRes.value : null;
+      const indices = idxRes.status === 'fulfilled' ? idxRes.value : null;
+
+      const firstErr =
+        !now && !geoLocation && !alerts
+          ? [nowRes, geoRes, alertRes]
+              .find((r): r is PromiseRejectedResult => r.status === 'rejected')
+              ?.reason?.message || '和风接口请求失败'
+          : null;
+
+      setQweatherData((prev) => {
+        if (prev && prev.coordKey !== qwCoordKey) return prev;
+        return {
+          coordKey: qwCoordKey,
+          geoLocation,
+          now,
+          hourly: prev?.hourly ?? [],
+          daily: prev?.daily ?? [],
+          minutely,
+          alerts,
+          indices,
+          airQuality: prev?.airQuality ?? null,
+          astronomy: prev?.astronomy ?? null,
+          nearbyPois: prev?.nearbyPois ?? [],
+          fetchedModules: {
+            core: true,
+            forecast: prev?.fetchedModules.forecast ?? false,
+            airQuality: prev?.fetchedModules.airQuality ?? false,
+            astronomy: prev?.fetchedModules.astronomy ?? false,
+            poi: prev?.fetchedModules.poi ?? false,
+          },
+          error: firstErr,
+          fetchedAt: Date.now(),
+        };
+      });
+      setQweatherLoading((prev) => ({ ...prev, core: false }));
+    })();
+
+    return () => {
+      controller.abort();
+    };
+  }, [qweatherConfig, qwCoordKey, location.latitude, location.longitude, qweatherRefreshTick]);
+
+  // On-demand lazy loader for secondary QWeather tabs (preserves monthly free quota)
+  const handleEnsureQWeatherModule = useCallback(
+    async (mod: 'forecast' | 'airQuality' | 'astronomy' | 'poi') => {
+      if (!isQWeatherConfigured(qweatherConfig)) return;
+      const cur = qweatherDataRef.current;
+      if (cur && cur.coordKey === qwCoordKey && cur.fetchedModules[mod]) return;
+
+      const signal = qweatherAbortRef.current?.signal;
+      const lat = location.latitude;
+      const lon = location.longitude;
+
+      setQweatherLoading((prev) => ({ ...prev, [mod]: true }));
+      try {
+        if (mod === 'forecast') {
+          const [hourly, daily] = await Promise.all([
+            qweatherFetchHourly(qweatherConfig, lat, lon, 48, signal).catch(() => []),
+            qweatherFetchDaily(qweatherConfig, lat, lon, 7, signal).catch(() => []),
+          ]);
+          if (signal?.aborted) return;
+          setQweatherData((prev) =>
+            prev && prev.coordKey === qwCoordKey
+              ? {
+                  ...prev,
+                  hourly,
+                  daily,
+                  fetchedModules: { ...prev.fetchedModules, forecast: true },
+                }
+              : prev
+          );
+        } else if (mod === 'airQuality') {
+          const aq = await qweatherFetchAirQuality(qweatherConfig, lat, lon, signal).catch(
+            () => null
+          );
+          if (signal?.aborted) return;
+          setQweatherData((prev) =>
+            prev && prev.coordKey === qwCoordKey
+              ? {
+                  ...prev,
+                  airQuality: aq,
+                  fetchedModules: { ...prev.fetchedModules, airQuality: true },
+                }
+              : prev
+          );
+        } else if (mod === 'astronomy') {
+          const astro = await qweatherFetchAstronomy(qweatherConfig, lat, lon, {
+            elevationM: bundle?.location.elevation ?? bundle?.forecast.elevation,
+            utcOffsetSeconds: bundle?.forecast.utc_offset_seconds,
+            signal,
+          }).catch(() => null);
+          if (signal?.aborted) return;
+          setQweatherData((prev) =>
+            prev && prev.coordKey === qwCoordKey
+              ? {
+                  ...prev,
+                  astronomy: astro,
+                  fetchedModules: { ...prev.fetchedModules, astronomy: true },
+                }
+              : prev
+          );
+        } else if (mod === 'poi') {
+          const pois = await qweatherPoiRange(qweatherConfig, lat, lon, 30, 12, signal).catch(
+            () => []
+          );
+          if (signal?.aborted) return;
+          setQweatherData((prev) =>
+            prev && prev.coordKey === qwCoordKey
+              ? {
+                  ...prev,
+                  nearbyPois: pois,
+                  fetchedModules: { ...prev.fetchedModules, poi: true },
+                }
+              : prev
+          );
+        }
+      } finally {
+        if (!signal?.aborted) {
+          setQweatherLoading((prev) => ({ ...prev, [mod]: false }));
+        }
+      }
+    },
+    [
+      qweatherConfig,
+      qwCoordKey,
+      location.latitude,
+      location.longitude,
+      bundle?.location.elevation,
+      bundle?.forecast.elevation,
+      bundle?.forecast.utc_offset_seconds,
+    ]
+  );
+
+  const handleLoadAllQWeatherModules = useCallback(() => {
+    if (!isQWeatherConfigured(qweatherConfig)) return;
+    handleEnsureQWeatherModule('forecast');
+    handleEnsureQWeatherModule('airQuality');
+    handleEnsureQWeatherModule('astronomy');
+    handleEnsureQWeatherModule('poi');
+    showToast('正在同步和风天气全部 8 大免费模块数据...');
+  }, [qweatherConfig, handleEnsureQWeatherModule, showToast]);
+
   const hasAnyApiKey = Boolean(
-    apiKeys.openWeatherMap || apiKeys.mapbox || apiKeys.qweather || apiKeys.waqi
+    apiKeys.openWeatherMap ||
+      apiKeys.mapbox ||
+      isQWeatherConfigured(qweatherConfig) ||
+      apiKeys.waqi
   );
 
   const isCoreSwitching = streamProgress.phase === 'core';
@@ -481,6 +836,8 @@ export function App() {
         favorites={favorites}
         searchHistory={searchHistory}
         units={units}
+        forecastModel={forecastModel}
+        qweatherConfig={qweatherConfig}
         loading={isAnyLoading}
         hasAnyApiKey={hasAnyApiKey}
         onSelectLocation={handleSelectLocation}
@@ -488,8 +845,13 @@ export function App() {
         onRemoveHistoryItem={handleRemoveHistoryItem}
         onClearHistory={handleClearHistory}
         onLocateMe={handleLocateMe}
-        onRefresh={() => loadWeatherForLocation(location, { forceRefresh: true })}
+        onRefresh={() => {
+          clearQWeatherCache();
+          setQweatherRefreshTick((t) => t + 1);
+          loadWeatherForLocation(location, { forceRefresh: true });
+        }}
         onChangeUnits={handleSaveUnits}
+        onChangeModel={handleChangeModel}
         onOpenApiKeys={() => setApiDrawerOpen(true)}
         onOpenRawMatrix={() => setRawModalOpen(true)}
       />
@@ -563,9 +925,32 @@ export function App() {
               units={units}
               isFavorite={isFavorite}
               sceneOverride={sceneOverride}
+              qweatherNow={qweatherData?.now}
+              qweatherAlerts={qweatherData?.alerts}
+              qweatherMinutely={qweatherData?.minutely}
               onToggleFavorite={handleToggleFavorite}
               onChangeSceneOverride={setSceneOverride}
             />
+
+            <Suspense
+              fallback={
+                <div className="bezel-outer">
+                  <div className="bezel-inner h-[340px] skeleton-shimmer" />
+                </div>
+              }
+            >
+              <QWeatherObservatoryDeck
+                config={qweatherConfig}
+                location={bundle.location}
+                units={units}
+                data={qweatherData}
+                loadingModules={qweatherLoading}
+                onEnsureModule={handleEnsureQWeatherModule}
+                onLoadAllModules={handleLoadAllQWeatherModules}
+                onSelectLocation={handleSelectLocation}
+                onOpenApiKeys={() => setApiDrawerOpen(true)}
+              />
+            </Suspense>
 
             <Suspense
               fallback={
@@ -585,7 +970,12 @@ export function App() {
               />
             </Suspense>
 
-            <ForecastExplorer forecast={bundle.forecast} units={units} />
+            <ForecastExplorer
+              forecast={bundle.forecast}
+              modelId={bundle.modelId}
+              units={units}
+              onChangeModel={handleChangeModel}
+            />
 
             <Suspense
               fallback={
@@ -599,6 +989,8 @@ export function App() {
                 pressureLevels={bundle.pressureLevels}
                 multiModel={bundle.multiModel}
                 units={units}
+                activeModelId={bundle.modelId}
+                onSelectModel={handleChangeModel}
                 loadingPressure={streamProgress.pending.includes('pressureLevels')}
                 loadingModels={streamProgress.pending.includes('multiModel')}
               />
@@ -626,7 +1018,7 @@ export function App() {
                   AETHER // 苍穹气象观测站 · 全维度大气数据引擎
                 </div>
                 <div className="text-[11px] leading-relaxed">
-                  数据源：Open-Meteo（Forecast · Minutely-15 · Pressure Levels · Air Quality · Marine · Flood · Multi-Model NWP · Archive · Geocoding · Elevation）、RainViewer 实时雷达、OpenFreeMap、Esri World Imagery、Photon。
+                  数据源：Open-Meteo（Forecast · Minutely-15 · Pressure Levels · Air Quality · Marine · Flood · Multi-Model NWP · Archive · Geocoding · Elevation）、和风天气 QWeather 免费 API（GeoAPI · 实况/逐时/逐日 · 5分钟降水 · 灾害预警 · 16项生活指数 · 多标空气质量 · 天文历算 · 10日时光机）、RainViewer 实时雷达、OpenFreeMap、Esri World Imagery、Photon。
                 </div>
               </div>
 
@@ -670,6 +1062,7 @@ export function App() {
           <RawTelemetryModal
             open={rawModalOpen}
             bundle={bundle}
+            qweatherData={qweatherData}
             onClose={() => setRawModalOpen(false)}
           />
         </Suspense>

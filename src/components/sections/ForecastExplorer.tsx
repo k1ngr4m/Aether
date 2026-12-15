@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Thermometer,
   CloudRain,
@@ -9,8 +9,10 @@ import {
   Drop,
   Sun,
   CalendarBlank,
+  Cpu,
 } from '@phosphor-icons/react';
-import type { CoreForecastResponse, UnitSettings } from '../../types/weather';
+import type { CoreForecastResponse, ForecastModelId, UnitSettings } from '../../types/weather';
+import { FORECAST_MODELS, getForecastModelMeta } from '../../services/openMeteo';
 import {
   convertTemp,
   convertWind,
@@ -27,7 +29,9 @@ import { WeatherIcon } from '../common/WeatherIcon';
 
 interface ForecastExplorerProps {
   forecast: CoreForecastResponse;
+  modelId: ForecastModelId;
   units: UnitSettings;
+  onChangeModel: (modelId: ForecastModelId) => void;
 }
 
 type HourlyDimension = 'thermal' | 'precip' | 'wind' | 'clouds' | 'physics';
@@ -44,10 +48,16 @@ const HOURLY_TABS: {
   { id: 'physics', label: '气压与对流物理', icon: Atom },
 ];
 
-export const ForecastExplorer: React.FC<ForecastExplorerProps> = ({ forecast, units }) => {
+export const ForecastExplorer: React.FC<ForecastExplorerProps> = ({
+  forecast,
+  modelId,
+  units,
+  onChangeModel,
+}) => {
   const [dimension, setDimension] = useState<HourlyDimension>('thermal');
   const [horizonHours, setHorizonHours] = useState<48 | 72 | 168>(48);
   const [expandedDay, setExpandedDay] = useState<number | null>(0);
+  const activeModel = getForecastModelMeta(modelId);
 
   const startIdx = useMemo(() => {
     const prefix = forecast.current.time.slice(0, 13);
@@ -387,14 +397,39 @@ export const ForecastExplorer: React.FC<ForecastExplorerProps> = ({ forecast, un
     };
   }, [forecast.hourly, startIdx, horizonHours, dimension, units]);
 
-  // 16-Day global min/max for proportional temperature spectrum bar
-  const dailyBounds = useMemo(() => {
-    const mins = forecast.daily.temperature_2m_min.filter((v): v is number => v !== null);
-    const maxs = forecast.daily.temperature_2m_max.filter((v): v is number => v !== null);
-    const min = Math.min(...mins, 0);
-    const max = Math.max(...maxs, 10);
-    return { min, max, span: Math.max(1, max - min) };
+  // Filter out trailing days where the selected single model has no forecast values
+  const validDailyIndices = useMemo(() => {
+    const d = forecast.daily;
+    const indices: number[] = [];
+    for (let idx = 0; idx < d.time.length; idx++) {
+      const hasTemp =
+        d.temperature_2m_max[idx] !== null || d.temperature_2m_min[idx] !== null;
+      const hasCode = d.weather_code[idx] !== null;
+      if (hasTemp || hasCode) {
+        indices.push(idx);
+      }
+    }
+    return indices.length > 0 ? indices : d.time.map((_, i) => i);
   }, [forecast.daily]);
+
+  useEffect(() => {
+    if (expandedDay !== null && !validDailyIndices.includes(expandedDay)) {
+      setExpandedDay(validDailyIndices[0] ?? null);
+    }
+  }, [expandedDay, validDailyIndices]);
+
+  // Global min/max across valid days for proportional temperature spectrum bar
+  const dailyBounds = useMemo(() => {
+    const mins = validDailyIndices
+      .map((idx) => forecast.daily.temperature_2m_min[idx])
+      .filter((v): v is number => v !== null && v !== undefined);
+    const maxs = validDailyIndices
+      .map((idx) => forecast.daily.temperature_2m_max[idx])
+      .filter((v): v is number => v !== null && v !== undefined);
+    const min = mins.length > 0 ? Math.min(...mins) : 0;
+    const max = maxs.length > 0 ? Math.max(...maxs) : 10;
+    return { min, max, span: Math.max(1, max - min) };
+  }, [forecast.daily, validDailyIndices]);
 
   return (
     <section id="forecast-deck" className="scroll-mt-24 space-y-8">
@@ -507,20 +542,65 @@ export const ForecastExplorer: React.FC<ForecastExplorerProps> = ({ forecast, un
         </div>
       </div>
 
-      {/* Part 2: 16-Day Extended Meteorological Forecast Matrix */}
+      {/* Part 2: Extended Meteorological Forecast Matrix */}
       <div>
-        <div className="mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <CalendarBlank size={22} weight="duotone" className="text-sky-400" />
-            <h3 className="text-xl font-semibold text-white">16 日延伸气象趋势矩阵</h3>
+            <h3 className="text-xl font-semibold text-white">
+              {validDailyIndices.length} 日延伸气象趋势矩阵
+            </h3>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/6 px-2.5 py-0.5 font-mono text-[11px] text-sky-200 ring-1 ring-white/10">
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: activeModel.color }}
+              />
+              {activeModel.name}
+            </span>
           </div>
-          <span className="font-mono text-xs text-slate-400">点击任意日期展开全量日维度明细</span>
+          <span className="font-mono text-xs text-slate-400">
+            {validDailyIndices.length < 16
+              ? `该模型覆盖 ${validDailyIndices.length} 天 · 切换自动择优或 NOAA GFS 可看满 16 天`
+              : '点击任意日期展开全量日维度明细'}
+          </span>
+        </div>
+
+        {/* Inline Quick Model Switcher Strip */}
+        <div className="mb-4 flex items-center gap-1.5 overflow-x-auto pb-1">
+          <span className="inline-flex shrink-0 items-center gap-1 pr-1 font-mono text-[11px] text-slate-400">
+            <Cpu size={13} className="text-sky-400" />
+            模型切换
+          </span>
+          {FORECAST_MODELS.map((m) => {
+            const active = m.id === modelId;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => onChangeModel(m.id)}
+                title={`${m.name} · ${m.agency} (${m.resolution}, ${m.horizonDays}天)`}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                  active
+                    ? 'bg-sky-400/20 text-sky-100 ring-1 ring-sky-400/45'
+                    : 'bg-white/[0.04] text-slate-400 ring-1 ring-white/8 hover:bg-white/[0.08] hover:text-white'
+                }`}
+              >
+                <span
+                  className="h-1.5 w-1.5 rounded-full shrink-0"
+                  style={{ backgroundColor: m.color }}
+                />
+                <span>{m.shortName}</span>
+                <span className="font-mono text-[10px] opacity-70">{m.horizonDays}d</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="bezel-outer">
           <div className="bezel-inner divide-y divide-white/[0.06]">
-            {forecast.daily.time.map((dateStr, idx) => {
+            {validDailyIndices.map((idx) => {
               const d = forecast.daily;
+              const dateStr = d.time[idx];
               const code = d.weather_code[idx];
               const wmo = getWmoMeta(code, 1);
               const tMin = d.temperature_2m_min[idx];

@@ -11,9 +11,21 @@ import {
   Compass,
   ClockCounterClockwise,
   Trash,
+  Cpu,
+  Check,
+  CaretDown,
 } from '@phosphor-icons/react';
-import type { LocationPoint, UnitSettings } from '../../types/weather';
-import { searchLocations } from '../../services/openMeteo';
+import type { ForecastModelId, LocationPoint, UnitSettings } from '../../types/weather';
+import type { QWeatherConfig } from '../../types/qweather';
+import {
+  FORECAST_MODELS,
+  getForecastModelMeta,
+  searchLocations,
+} from '../../services/openMeteo';
+import {
+  isQWeatherConfigured,
+  searchQWeatherLocations,
+} from '../../services/qweather';
 import {
   FEATURED_LOCATIONS,
   formatCoordinatePair,
@@ -25,6 +37,8 @@ interface TopControlIslandProps {
   favorites: LocationPoint[];
   searchHistory: LocationPoint[];
   units: UnitSettings;
+  forecastModel: ForecastModelId;
+  qweatherConfig: QWeatherConfig;
   loading: boolean;
   hasAnyApiKey: boolean;
   onSelectLocation: (loc: LocationPoint) => void;
@@ -34,12 +48,14 @@ interface TopControlIslandProps {
   onLocateMe: () => void;
   onRefresh: () => void;
   onChangeUnits: (next: UnitSettings) => void;
+  onChangeModel: (modelId: ForecastModelId) => void;
   onOpenApiKeys: () => void;
   onOpenRawMatrix: () => void;
 }
 
 const NAV_LINKS = [
   { href: '#hero-deck', label: '实况穹顶' },
+  { href: '#qweather-deck', label: '和风气象' },
   { href: '#map-deck', label: '多维图层' },
   { href: '#forecast-deck', label: '时序预报' },
   { href: '#upper-air-deck', label: '高空模型' },
@@ -51,6 +67,8 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
   favorites,
   searchHistory,
   units,
+  forecastModel,
+  qweatherConfig,
   loading,
   hasAnyApiKey,
   onSelectLocation,
@@ -60,18 +78,22 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
   onLocateMe,
   onRefresh,
   onChangeUnits,
+  onChangeModel,
   onOpenApiKeys,
   onOpenRawMatrix,
 }) => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [unitsOpen, setUnitsOpen] = useState(false);
+  const [modelOpen, setModelOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<LocationPoint[]>([]);
   const [searching, setSearching] = useState(false);
 
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const unitsBoxRef = useRef<HTMLDivElement | null>(null);
+  const modelBoxRef = useRef<HTMLDivElement | null>(null);
 
+  const activeModel = getForecastModelMeta(forecastModel);
   const parsedCoord = parseCoordinatesInput(query);
 
   useEffect(() => {
@@ -81,6 +103,9 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
       }
       if (unitsBoxRef.current && !unitsBoxRef.current.contains(e.target as Node)) {
         setUnitsOpen(false);
+      }
+      if (modelBoxRef.current && !modelBoxRef.current.contains(e.target as Node)) {
+        setModelOpen(false);
       }
     };
     document.addEventListener('mousedown', onDocClick);
@@ -114,16 +139,21 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
 
     const controller = new AbortController();
     setSearching(true);
+    const qwReady = isQWeatherConfigured(qweatherConfig);
     const timer = window.setTimeout(async () => {
-      const list = await searchLocations(q, controller.signal);
+      const [qwList, omList] = await Promise.all([
+        qwReady ? searchQWeatherLocations(qweatherConfig, q, controller.signal) : Promise.resolve([]),
+        searchLocations(q, controller.signal),
+      ]);
       if (controller.signal.aborted) return;
-      // Merge instant local matches first without duplicates
+      // Merge instant local matches, then QWeather GeoAPI (high CN precision + scenic POIs), then Open-Meteo
       const merged = [...instantLocal];
-      for (const remote of list) {
+      for (const remote of [...qwList, ...omList]) {
         const dup = merged.some(
           (m) =>
-            Math.abs(m.latitude - remote.latitude) < 0.08 &&
-            Math.abs(m.longitude - remote.longitude) < 0.08
+            Math.abs(m.latitude - remote.latitude) < 0.05 &&
+            Math.abs(m.longitude - remote.longitude) < 0.05 &&
+            m.name === remote.name
         );
         if (!dup) merged.push(remote);
       }
@@ -135,7 +165,7 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query, favorites, searchHistory]);
+  }, [query, favorites, searchHistory, qweatherConfig]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -271,8 +301,20 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
                             className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition hover:bg-white/8"
                           >
                             <div className="min-w-0">
-                              <div className="truncate text-xs font-medium text-white">
-                                {item.name}
+                              <div className="flex items-center gap-1.5">
+                                <span className="truncate text-xs font-medium text-white">
+                                  {item.name}
+                                </span>
+                                {item.source === 'qweather-city' && (
+                                  <span className="shrink-0 rounded-full bg-sky-400/15 px-1.5 py-0.2 font-mono text-[9px] text-sky-300">
+                                    和风Geo
+                                  </span>
+                                )}
+                                {item.source === 'qweather-poi' && (
+                                  <span className="shrink-0 rounded-full bg-emerald-400/15 px-1.5 py-0.2 font-mono text-[9px] text-emerald-300">
+                                    和风景区
+                                  </span>
+                                )}
                               </div>
                               <div className="truncate text-[11px] text-slate-400">
                                 {item.sublabel}
@@ -429,6 +471,106 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
 
           {/* Utility Actions */}
           <div className="flex shrink-0 items-center gap-1.5">
+            {/* Weather Model Selector */}
+            <div ref={modelBoxRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setModelOpen((o) => !o);
+                  setUnitsOpen(false);
+                }}
+                title={`当前数值预报模型：${activeModel.name}（点击切换）`}
+                aria-label="切换气象预报模型"
+                className={`flex h-9 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-xs font-medium ring-1 transition active:scale-95 ${
+                  forecastModel !== 'best_match'
+                    ? 'bg-sky-400/16 text-sky-100 ring-sky-400/40 hover:bg-sky-400/24'
+                    : 'bg-white/5 text-slate-200 ring-white/10 hover:bg-white/10'
+                }`}
+              >
+                <span
+                  className="h-2 w-2 rounded-full shrink-0"
+                  style={{ backgroundColor: activeModel.color }}
+                />
+                <Cpu size={14} className="text-sky-400 sm:hidden" />
+                <span className="hidden sm:inline max-w-[92px] truncate whitespace-nowrap">
+                  {activeModel.shortName}
+                </span>
+                <CaretDown
+                  size={11}
+                  className={`hidden sm:inline text-slate-400 transition-transform duration-200 ${
+                    modelOpen ? 'rotate-180 text-sky-300' : ''
+                  }`}
+                />
+              </button>
+
+              {modelOpen && (
+                <div className="absolute right-0 top-12 z-50 w-[332px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl bg-[#070d1b]/95 p-2.5 backdrop-blur-2xl ring-1 ring-white/14 shadow-[0_28px_70px_rgba(0,0,0,0.88)]">
+                  <div className="flex items-center justify-between px-2 pb-2 border-b border-white/8">
+                    <div>
+                      <div className="text-xs font-semibold text-white">数值气象预报模型</div>
+                      <div className="font-mono text-[10px] text-slate-400">
+                        切换实况 / 逐小时 / 多日预报数据源
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-white/6 px-2 py-0.5 font-mono text-[10px] text-sky-300">
+                      {FORECAST_MODELS.length} 个模型
+                    </span>
+                  </div>
+
+                  <div className="mt-1.5 max-h-[380px] overflow-y-auto space-y-1 pr-0.5">
+                    {FORECAST_MODELS.map((m) => {
+                      const active = m.id === forecastModel;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            onChangeModel(m.id);
+                            setModelOpen(false);
+                          }}
+                          className={`flex w-full items-start justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition ${
+                            active
+                              ? 'bg-sky-400/16 ring-1 ring-sky-400/40'
+                              : 'hover:bg-white/[0.06]'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className="h-2 w-2 rounded-full shrink-0"
+                                style={{ backgroundColor: m.color }}
+                              />
+                              <span className="text-xs font-semibold text-white truncate">
+                                {m.name}
+                              </span>
+                              {m.badge && (
+                                <span className="rounded-full bg-white/8 px-1.5 py-0.2 font-mono text-[9px] text-sky-200">
+                                  {m.badge}
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-0.5 text-[10px] text-slate-400 truncate">
+                              {m.agency} · {m.resolution}
+                            </div>
+                            <div className="mt-0.5 text-[10px] text-slate-500 line-clamp-1">
+                              {m.description}
+                            </div>
+                          </div>
+
+                          <div className="flex shrink-0 flex-col items-end gap-1 pt-0.5">
+                            <span className="rounded-md bg-white/6 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 tabular-nums">
+                              {m.horizonDays}天
+                            </span>
+                            {active && <Check size={13} weight="bold" className="text-sky-300" />}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Refresh */}
             <button
               type="button"

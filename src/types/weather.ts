@@ -1,5 +1,6 @@
 export interface LocationPoint {
   id?: string;
+  qweatherId?: string;
   name: string;
   sublabel: string;
   country?: string;
@@ -10,6 +11,7 @@ export interface LocationPoint {
   elevation?: number;
   timezone?: string;
   population?: number;
+  source?: 'open-meteo' | 'qweather-city' | 'qweather-poi';
 }
 
 export interface UnitSettings {
@@ -23,6 +25,7 @@ export interface ExternalApiKeys {
   openWeatherMap: string;
   mapbox: string;
   qweather: string;
+  qweatherHost: string;
   waqi: string;
 }
 
@@ -52,6 +55,29 @@ export type WeatherMapLayerId =
   | 'owm_temp';
 
 export type MapBaseStyleId = 'dark' | 'satellite' | 'amap';
+
+export type ForecastModelId =
+  | 'best_match'
+  | 'ecmwf_ifs'
+  | 'ecmwf_ifs025'
+  | 'ecmwf_aifs025_single'
+  | 'gfs_seamless'
+  | 'cma_grapes_global'
+  | 'icon_seamless'
+  | 'jma_seamless'
+  | 'gem_seamless';
+
+export interface ForecastModelOption {
+  id: ForecastModelId;
+  name: string;
+  shortName: string;
+  agency: string;
+  resolution: string;
+  horizonDays: number;
+  description: string;
+  color: string;
+  badge?: string;
+}
 
 export interface CoreForecastResponse {
   latitude: number;
@@ -382,6 +408,7 @@ export interface RainViewerData {
 
 export interface FullWeatherBundle {
   location: LocationPoint;
+  modelId: ForecastModelId;
   forecast: CoreForecastResponse;
   pressureLevels: PressureLevelsResponse | null;
   airQuality: AirQualityResponse | null;

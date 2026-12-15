@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Star,
@@ -14,8 +14,12 @@ import {
   Mountains,
   ArrowUp,
   ArrowDown,
+  Warning,
+  CaretDown,
 } from '@phosphor-icons/react';
 import type { FullWeatherBundle, SceneOverride, UnitSettings } from '../../types/weather';
+import type { QWeatherAlertsData, QWeatherMinutelyData, QWeatherNowData } from '../../types/qweather';
+import { getForecastModelMeta } from '../../services/openMeteo';
 import {
   buildWeatherBriefing,
   convertTemp,
@@ -39,6 +43,9 @@ interface HeroObservatoryProps {
   units: UnitSettings;
   isFavorite: boolean;
   sceneOverride: SceneOverride;
+  qweatherNow?: QWeatherNowData | null;
+  qweatherAlerts?: QWeatherAlertsData | null;
+  qweatherMinutely?: QWeatherMinutelyData | null;
   onToggleFavorite: () => void;
   onChangeSceneOverride: (scene: SceneOverride) => void;
 }
@@ -60,10 +67,16 @@ export const HeroObservatory: React.FC<HeroObservatoryProps> = ({
   units,
   isFavorite,
   sceneOverride,
+  qweatherNow,
+  qweatherAlerts,
+  qweatherMinutely,
   onToggleFavorite,
   onChangeSceneOverride,
 }) => {
-  const { forecast, airQuality, location } = bundle;
+  const [nowcastMode, setNowcastMode] = useState<'om15' | 'qw5'>('om15');
+  const [alertExpanded, setAlertExpanded] = useState(false);
+  const { forecast, airQuality, location, modelId } = bundle;
+  const modelMeta = getForecastModelMeta(modelId);
   const cur = forecast.current;
   const wmo = getWmoMeta(cur.weather_code, cur.is_day);
 
@@ -99,25 +112,31 @@ export const HeroObservatory: React.FC<HeroObservatoryProps> = ({
 
   // 3h pressure trend
   const prev3hPressure = h.pressure_msl[Math.max(0, currentHourIdx - 3)];
+  const pressureMsl = cur.pressure_msl ?? 1013.25;
   const pressureDelta =
-    prev3hPressure !== null && prev3hPressure !== undefined
+    prev3hPressure !== null && prev3hPressure !== undefined && cur.pressure_msl !== null && cur.pressure_msl !== undefined
       ? cur.pressure_msl - prev3hPressure
       : 0;
 
+  const windSpeedNow = cur.wind_speed_10m ?? 0;
+  const windDirNow = cur.wind_direction_10m ?? 0;
+  const humidityNow = cur.relative_humidity_2m ?? 0;
+  const cloudCoverNow = cur.cloud_cover ?? 0;
+
   const compass = degreesToCompass(cur.wind_direction_10m);
-  const beaufort = getBeaufortScale(cur.wind_speed_10m);
+  const beaufort = getBeaufortScale(windSpeedNow);
   const aqiVal = airQuality?.current?.us_aqi ?? null;
   const aqiMeta = getAqiMeta(aqiVal);
   const uvMeta = getUvMeta(uvNow);
   const capeMeta = getCapeRisk(capeNow);
 
   const briefing = buildWeatherBriefing(
-    cur.temperature_2m,
-    cur.apparent_temperature,
+    cur.temperature_2m ?? 0,
+    cur.apparent_temperature ?? cur.temperature_2m ?? 0,
     wmo.zh,
-    cur.wind_speed_10m,
-    cur.wind_direction_10m,
-    cur.relative_humidity_2m,
+    windSpeedNow,
+    windDirNow,
+    humidityNow,
     aqiVal,
     todayPrecipProb,
     todayMax,
@@ -225,6 +244,56 @@ export const HeroObservatory: React.FC<HeroObservatoryProps> = ({
       .reduce<number>((acc, v) => acc + (v ?? 0), 0);
   }, [forecast.minutely_15, cur.time]);
 
+  // QWeather 5-Minute Minutely Chart Option (next 2h = 24 intervals)
+  const qwMinutelyOption = useMemo(() => {
+    if (!qweatherMinutely?.minutely?.length) return null;
+    const pts = qweatherMinutely.minutely;
+    return {
+      grid: { left: 38, right: 16, top: 20, bottom: 22 },
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: 'rgba(6, 12, 24, 0.92)',
+        borderColor: 'rgba(56, 189, 248, 0.35)',
+        textStyle: { color: '#e2e8f0', fontSize: 11, fontFamily: 'JetBrains Mono Variable, monospace' },
+      },
+      xAxis: {
+        type: 'category',
+        data: pts.map((p) => p.fxTime.slice(11, 16)),
+        axisLine: { lineStyle: { color: 'rgba(148,163,184,0.2)' } },
+        axisLabel: { color: '#94a3b8', fontSize: 10, interval: 5 },
+      },
+      yAxis: {
+        type: 'value',
+        min: 0,
+        max: (v: { max: number }) => Math.max(0.5, Number((v.max * 1.4).toFixed(2))),
+        splitLine: { lineStyle: { color: 'rgba(148,163,184,0.08)' } },
+        axisLabel: { color: '#38bdf8', fontSize: 9, formatter: '{value}mm' },
+      },
+      series: [
+        {
+          name: '和风5分降水',
+          type: 'bar',
+          data: pts.map((p) => p.precip),
+          barMaxWidth: 9,
+          itemStyle: { color: '#38bdf8', borderRadius: [4, 4, 0, 0] },
+        },
+        {
+          name: '趋势包络',
+          type: 'line',
+          smooth: 0.45,
+          showSymbol: false,
+          data: pts.map((p) => p.precip),
+          lineStyle: { color: '#7dd3fc', width: 2 },
+          areaStyle: { color: 'rgba(56, 189, 248, 0.16)' },
+        },
+      ],
+    };
+  }, [qweatherMinutely]);
+
+  const effectiveNowcastMode = nowcastMode === 'qw5' && qwMinutelyOption ? 'qw5' : 'om15';
+  const activeAlerts = qweatherAlerts?.alerts ?? [];
+  const primaryAlert = activeAlerts[0] ?? null;
+
   // Sun coordinates on arc SVG (quadratic curve from (20,76) via (120,4) to (220,76))
   const t = solarProgress;
   const sunX = (1 - t) * (1 - t) * 20 + 2 * (1 - t) * t * 120 + t * t * 220;
@@ -232,6 +301,58 @@ export const HeroObservatory: React.FC<HeroObservatoryProps> = ({
 
   return (
     <section id="hero-deck" className="relative pt-24 pb-10">
+      {/* Official QWeather Active Disaster Alert Banner */}
+      {primaryAlert && (
+        <div className="mb-5 rounded-2xl bg-amber-500/14 px-4 py-3 backdrop-blur-xl ring-1 ring-amber-400/45 shadow-[0_12px_36px_rgba(0,0,0,0.45)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setAlertExpanded((v) => !v)}
+              className="flex flex-1 items-center gap-2.5 text-left"
+            >
+              <Warning size={19} weight="fill" className="text-amber-300 shrink-0" />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-amber-400/25 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-100 ring-1 ring-amber-300/40">
+                    和风官方预警 · {primaryAlert.eventType?.name || '灾害预警'}
+                  </span>
+                  <span className="text-xs sm:text-sm font-semibold text-white truncate">
+                    {primaryAlert.headline}
+                  </span>
+                  {activeAlerts.length > 1 && (
+                    <span className="font-mono text-[10px] text-amber-200">
+                      +{activeAlerts.length - 1} 条预警
+                    </span>
+                  )}
+                </div>
+              </div>
+              <CaretDown
+                size={15}
+                className={`ml-auto shrink-0 text-amber-200 transition-transform ${
+                  alertExpanded ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+            <a
+              href="#qweather-deck"
+              className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-amber-100 hover:bg-white/15"
+            >
+              查看详情
+            </a>
+          </div>
+          {alertExpanded && (
+            <div className="mt-2.5 border-t border-amber-300/20 pt-2.5 text-xs leading-relaxed text-amber-50/90 space-y-1.5">
+              <p>{primaryAlert.description}</p>
+              {primaryAlert.instruction && (
+                <p className="text-[11px] text-amber-100/80 whitespace-pre-line">
+                  防御指南：{primaryAlert.instruction}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Main Split Hero Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left: Primary Atmospheric Readout */}
@@ -262,6 +383,19 @@ export const HeroObservatory: React.FC<HeroObservatoryProps> = ({
                 <Star size={13} weight={isFavorite ? 'fill' : 'regular'} />
                 {isFavorite ? '已收藏' : '收藏站点'}
               </button>
+
+              <div
+                title={`${modelMeta.name} · ${modelMeta.agency} (${modelMeta.description})`}
+                className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/55 px-3 py-1.5 font-mono text-[11px] text-slate-200 backdrop-blur-md ring-1 ring-white/10"
+              >
+                <span
+                  className="h-2 w-2 rounded-full shrink-0"
+                  style={{ backgroundColor: modelMeta.color }}
+                />
+                <span>{modelMeta.name}</span>
+                <span className="text-slate-500">·</span>
+                <span className="text-slate-400">{modelMeta.resolution}</span>
+              </div>
             </div>
 
             {/* Precision Geodetic Metadata Strip */}
@@ -315,6 +449,14 @@ export const HeroObservatory: React.FC<HeroObservatoryProps> = ({
                   <span className="inline-flex items-center gap-1 rounded-full bg-slate-950/60 px-3 py-1 text-sky-200 ring-1 ring-white/10">
                     <ArrowDown size={12} /> {formatTemp(todayMin, units.temp, 0)}
                   </span>
+                  {qweatherNow && (
+                    <a
+                      href="#qweather-deck"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/14 px-3 py-1 text-xs text-emerald-200 ring-1 ring-emerald-400/35 hover:bg-emerald-400/22"
+                    >
+                      和风实况 {formatTemp(qweatherNow.temp, units.temp, 1)} · {qweatherNow.conditionText}
+                    </a>
+                  )}
                 </div>
               </div>
             </div>
@@ -358,30 +500,67 @@ export const HeroObservatory: React.FC<HeroObservatoryProps> = ({
           transition={{ duration: 0.75, delay: 0.08, ease: [0.32, 0.72, 0, 1] }}
           className="lg:col-span-5 flex flex-col gap-4"
         >
-          {/* 15-Minute Nowcast Double-Bezel Card */}
+          {/* 15-Minute / QWeather 5-Minute Precision Nowcast Double-Bezel Card */}
           <div className="bezel-outer flex-1">
             <div className="bezel-inner p-4 sm:p-5 h-full flex flex-col justify-between">
               <div className="flex items-center justify-between gap-2 mb-2">
-                <div>
+                <div className="min-w-0">
                   <div className="text-xs font-semibold text-white">
-                    未来 6 小时逐 15 分钟精细临近预报
+                    {effectiveNowcastMode === 'qw5'
+                      ? '未来 2 小时逐 5 分钟精准降水（和风）'
+                      : '未来 6 小时逐 15 分钟精细临近预报'}
                   </div>
-                  <div className="text-[11px] text-slate-400">
-                    Open-Meteo Minutely-15 · 预计累计降水{' '}
-                    <span className="font-mono text-sky-300 tabular-nums">
-                      {next6hPrecip.toFixed(1)} mm
-                    </span>
+                  <div className="text-[11px] text-slate-400 truncate">
+                    {effectiveNowcastMode === 'qw5' ? (
+                      <span className="text-sky-200">{qweatherMinutely?.summary}</span>
+                    ) : (
+                      <>
+                        Open-Meteo Minutely-15 · 预计累计降水{' '}
+                        <span className="font-mono text-sky-300 tabular-nums">
+                          {next6hPrecip.toFixed(1)} mm
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
-                <span className="rounded-full bg-sky-400/15 px-2.5 py-0.5 font-mono text-[10px] text-sky-300 ring-1 ring-sky-400/30">
-                  15-MIN LIVE
-                </span>
+                {qwMinutelyOption ? (
+                  <div className="inline-flex shrink-0 rounded-full bg-white/6 p-0.5 ring-1 ring-white/10 font-mono text-[10px]">
+                    <button
+                      type="button"
+                      onClick={() => setNowcastMode('om15')}
+                      className={`rounded-full px-2 py-0.5 transition ${
+                        effectiveNowcastMode === 'om15'
+                          ? 'bg-sky-400/25 text-sky-100'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      OM 15m
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNowcastMode('qw5')}
+                      className={`rounded-full px-2 py-0.5 transition ${
+                        effectiveNowcastMode === 'qw5'
+                          ? 'bg-emerald-400/25 text-emerald-200'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      和风 5m
+                    </button>
+                  </div>
+                ) : (
+                  <span className="rounded-full bg-sky-400/15 px-2.5 py-0.5 font-mono text-[10px] text-sky-300 ring-1 ring-sky-400/30">
+                    15-MIN LIVE
+                  </span>
+                )}
               </div>
-              {nowcastOption ? (
+              {effectiveNowcastMode === 'qw5' && qwMinutelyOption ? (
+                <EChartBox option={qwMinutelyOption} height={155} />
+              ) : nowcastOption ? (
                 <EChartBox option={nowcastOption} height={155} />
               ) : (
                 <div className="flex h-[155px] items-center justify-center text-xs text-slate-500">
-                  暂无 15 分钟级别数据
+                  暂无临近预报数据
                 </div>
               )}
             </div>
@@ -458,7 +637,7 @@ export const HeroObservatory: React.FC<HeroObservatoryProps> = ({
               <div className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white/4 ring-1 ring-white/10">
                 <span className="absolute top-0.5 text-[8px] font-mono text-slate-500">N</span>
                 <div
-                  style={{ transform: `rotate(${cur.wind_direction_10m}deg)` }}
+                  style={{ transform: `rotate(${windDirNow}deg)` }}
                   className="transition-transform duration-700 ease-[cubic-bezier(0.32,0.72,0,1)]"
                 >
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
@@ -468,7 +647,7 @@ export const HeroObservatory: React.FC<HeroObservatoryProps> = ({
               </div>
             </div>
             <div className="text-[11px] text-slate-400">
-              {compass.zh}风 ({Math.round(cur.wind_direction_10m)}°) · {beaufort.label}
+              {compass.zh}风 ({Math.round(windDirNow)}°) · {beaufort.label}
             </div>
           </div>
         </div>
@@ -496,7 +675,7 @@ export const HeroObservatory: React.FC<HeroObservatoryProps> = ({
               <div
                 className="h-full rounded-full bg-gradient-to-r from-indigo-400 via-sky-400 to-amber-400 transition-all duration-700"
                 style={{
-                  width: `${Math.max(8, Math.min(96, ((cur.pressure_msl - 975) / 70) * 100))}%`,
+                  width: `${Math.max(8, Math.min(96, ((pressureMsl - 975) / 70) * 100))}%`,
                 }}
               />
             </div>
@@ -516,7 +695,9 @@ export const HeroObservatory: React.FC<HeroObservatoryProps> = ({
             </div>
             <div>
               <div className="font-mono text-xl font-semibold text-white tabular-nums">
-                {Math.round(cur.relative_humidity_2m)}%
+                {cur.relative_humidity_2m !== null && cur.relative_humidity_2m !== undefined
+                  ? `${Math.round(cur.relative_humidity_2m)}%`
+                  : '--'}
               </div>
               <div className="text-[11px] text-slate-400 mt-0.5">
                 露点 <span className="font-mono text-slate-200">{formatTemp(dewPoint, units.temp, 1)}</span> · 湿球{' '}
@@ -526,7 +707,7 @@ export const HeroObservatory: React.FC<HeroObservatoryProps> = ({
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/8">
               <div
                 className="h-full rounded-full bg-sky-400 transition-all duration-700"
-                style={{ width: `${Math.min(100, cur.relative_humidity_2m)}%` }}
+                style={{ width: `${Math.min(100, humidityNow)}%` }}
               />
             </div>
           </div>
@@ -540,7 +721,7 @@ export const HeroObservatory: React.FC<HeroObservatoryProps> = ({
                 <Eye size={15} className="text-sky-400" /> 能见度与云层
               </span>
               <span className="font-mono text-[10px] text-slate-300 tabular-nums">
-                总云 {Math.round(cur.cloud_cover)}%
+                总云 {Math.round(cloudCoverNow)}%
               </span>
             </div>
             <div>

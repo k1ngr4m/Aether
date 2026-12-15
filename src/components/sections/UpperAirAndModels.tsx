@@ -5,10 +5,12 @@ import {
   CheckCircle,
 } from '@phosphor-icons/react';
 import type {
+  ForecastModelId,
   MultiModelResponse,
   PressureLevelsResponse,
   UnitSettings,
 } from '../../types/weather';
+import { isValidForecastModel } from '../../services/openMeteo';
 import {
   convertTemp,
   convertWind,
@@ -23,6 +25,8 @@ interface UpperAirAndModelsProps {
   pressureLevels: PressureLevelsResponse | null;
   multiModel: MultiModelResponse | null;
   units: UnitSettings;
+  activeModelId: ForecastModelId;
+  onSelectModel: (modelId: ForecastModelId) => void;
   loadingPressure?: boolean;
   loadingModels?: boolean;
 }
@@ -40,6 +44,8 @@ export const UpperAirAndModels: React.FC<UpperAirAndModelsProps> = ({
   pressureLevels,
   multiModel,
   units,
+  activeModelId,
+  onSelectModel,
   loadingPressure = false,
   loadingModels = false,
 }) => {
@@ -400,23 +406,46 @@ export const UpperAirAndModels: React.FC<UpperAirAndModelsProps> = ({
               </div>
             )}
 
-            {/* Model Metadata Cards */}
+            {/* Model Metadata Cards (click to switch observatory forecast model) */}
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              {multiModel?.models.map((m) => (
-                <div
-                  key={m.id}
-                  className="rounded-xl bg-slate-950/50 px-2.5 py-2 ring-1 ring-white/8"
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className="h-2 w-2 rounded-full shrink-0"
-                      style={{ backgroundColor: m.color }}
-                    />
-                    <span className="text-[11px] font-semibold text-white truncate">{m.name}</span>
-                  </div>
-                  <div className="mt-0.5 text-[10px] text-slate-400 truncate">{m.agency}</div>
-                </div>
-              ))}
+              {multiModel?.models.map((m) => {
+                const selectable = isValidForecastModel(m.id);
+                const isActive = activeModelId === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    disabled={!selectable}
+                    onClick={() => {
+                      if (isValidForecastModel(m.id)) onSelectModel(m.id);
+                    }}
+                    title={isActive ? '当前主预报模型' : `点击切换全站主预报至 ${m.name}`}
+                    className={`rounded-xl px-2.5 py-2 text-left ring-1 transition ${
+                      isActive
+                        ? 'bg-sky-400/18 ring-sky-400/50 shadow-[0_0_20px_-8px_rgba(56,189,248,0.6)]'
+                        : 'bg-slate-950/50 ring-white/8 hover:bg-white/[0.06] hover:ring-white/20'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          className="h-2 w-2 rounded-full shrink-0"
+                          style={{ backgroundColor: m.color }}
+                        />
+                        <span className="text-[11px] font-semibold text-white truncate">
+                          {m.name}
+                        </span>
+                      </div>
+                      {isActive && (
+                        <span className="shrink-0 rounded bg-sky-400/25 px-1 py-0.5 font-mono text-[8px] text-sky-200">
+                          当前
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 text-[10px] text-slate-400 truncate">{m.agency}</div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

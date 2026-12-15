@@ -2,6 +2,8 @@ import type {
   AirQualityResponse,
   CoreForecastResponse,
   FloodResponse,
+  ForecastModelId,
+  ForecastModelOption,
   FullWeatherBundle,
   HistoricalComparisonResponse,
   LocationPoint,
@@ -38,20 +40,140 @@ const bundleCache = new Map<string, { bundle: FullWeatherBundle; cachedAt: numbe
 const geocodeSearchCache = new Map<string, LocationPoint[]>();
 const reverseGeocodeCache = new Map<string, LocationPoint>();
 
-function coordCacheKey(lat: number, lon: number): string {
-  return `${lat.toFixed(2)},${lon.toFixed(2)}`;
+function coordCacheKey(lat: number, lon: number, modelId: ForecastModelId = 'best_match'): string {
+  return `${lat.toFixed(2)},${lon.toFixed(2)}:${modelId}`;
 }
 
-export function getCachedWeatherBundle(lat: number, lon: number): {
+export function getCachedWeatherBundle(
+  lat: number,
+  lon: number,
+  modelId: ForecastModelId = 'best_match'
+): {
   bundle: FullWeatherBundle;
   isFresh: boolean;
 } | null {
-  const hit = bundleCache.get(coordCacheKey(lat, lon));
+  const hit = bundleCache.get(coordCacheKey(lat, lon, modelId));
   if (!hit) return null;
   return {
     bundle: hit.bundle,
     isFresh: Date.now() - hit.cachedAt < CACHE_TTL_MS,
   };
+}
+
+export function setCachedWeatherBundle(bundle: FullWeatherBundle): void {
+  bundleCache.set(
+    coordCacheKey(bundle.location.latitude, bundle.location.longitude, bundle.modelId),
+    {
+      bundle,
+      cachedAt: Date.now(),
+    }
+  );
+}
+
+export const FORECAST_MODELS: ForecastModelOption[] = [
+  {
+    id: 'best_match',
+    name: '自动择优融合',
+    shortName: '自动择优',
+    agency: 'Open-Meteo Best Match',
+    resolution: '多源自适应',
+    horizonDays: 16,
+    description: '按经纬度自动匹配最高精度区域/全球模式，并无缝拼接至完整 16 天',
+    color: '#38bdf8',
+    badge: '默认',
+  },
+  {
+    id: 'ecmwf_ifs',
+    name: 'ECMWF IFS HRES',
+    shortName: 'ECMWF IFS',
+    agency: '欧洲中期天气预报中心',
+    resolution: '~9 km',
+    horizonDays: 14,
+    description: '全球公认综合精度领先的高分辨率物理数值预报模式',
+    color: '#0ea5e9',
+    badge: '高精',
+  },
+  {
+    id: 'ecmwf_ifs025',
+    name: 'ECMWF IFS 0.25°',
+    shortName: 'IFS 0.25°',
+    agency: '欧洲中期天气预报中心',
+    resolution: '25 km',
+    horizonDays: 15,
+    description: 'ECMWF 0.25° 全球开源确定性模式，覆盖 15 天中期演变',
+    color: '#0284c7',
+  },
+  {
+    id: 'ecmwf_aifs025_single',
+    name: 'ECMWF AIFS AI',
+    shortName: 'ECMWF AIFS',
+    agency: '欧洲中心 AI 气象大模型',
+    resolution: '25 km',
+    horizonDays: 15,
+    description: '基于深度学习驱动的新一代全球人工智能天气预报系统',
+    color: '#c084fc',
+    badge: 'AI',
+  },
+  {
+    id: 'gfs_seamless',
+    name: 'NOAA GFS',
+    shortName: 'NOAA GFS',
+    agency: '美国国家海洋和大气管理局',
+    resolution: '13–25 km',
+    horizonDays: 16,
+    description: '美国全球预报系统，单一模式即可提供完整 16 天连续预报',
+    color: '#f59e0b',
+    badge: '16天',
+  },
+  {
+    id: 'cma_grapes_global',
+    name: 'CMA GRAPES',
+    shortName: 'CMA GRAPES',
+    agency: '中国气象局地球系统数值预报中心',
+    resolution: '15 km',
+    horizonDays: 5,
+    description: '中国气象局自主研发全球同化与预报系统，东亚区域针对性强',
+    color: '#fb7185',
+    badge: '中国',
+  },
+  {
+    id: 'icon_seamless',
+    name: 'DWD ICON',
+    shortName: 'DWD ICON',
+    agency: '德国气象局',
+    resolution: '11 km',
+    horizonDays: 7,
+    description: '二十面体网格非静力大气模式，欧洲与短中期降水表现优异',
+    color: '#34d399',
+  },
+  {
+    id: 'jma_seamless',
+    name: 'JMA GSM',
+    shortName: 'JMA GSM',
+    agency: '日本气象厅',
+    resolution: '5–20 km',
+    horizonDays: 10,
+    description: '日本气象厅无缝拼接模式，对东亚及西太平洋天气系统刻画细致',
+    color: '#f472b6',
+  },
+  {
+    id: 'gem_seamless',
+    name: 'CMC GEM',
+    shortName: 'CMC GEM',
+    agency: '加拿大气象中心',
+    resolution: '15 km',
+    horizonDays: 10,
+    description: '加拿大全球环境多尺度数值预报模式，北美与中高纬表现稳健',
+    color: '#a78bfa',
+  },
+];
+
+export function isValidForecastModel(val: string | null | undefined): val is ForecastModelId {
+  return Boolean(val && FORECAST_MODELS.some((m) => m.id === val));
+}
+
+export function getForecastModelMeta(modelId: ForecastModelId): ForecastModelOption {
+  return FORECAST_MODELS.find((m) => m.id === modelId) ?? FORECAST_MODELS[0];
 }
 
 export const NWP_MODELS = [
@@ -88,6 +210,7 @@ async function fetchJson<T>(url: string, timeoutMs = 12000, externalSignal?: Abo
 export async function fetchCoreForecast(
   lat: number,
   lon: number,
+  modelId: ForecastModelId = 'best_match',
   signal?: AbortSignal
 ): Promise<CoreForecastResponse> {
   const currentVars = [
@@ -219,13 +342,14 @@ export async function fetchCoreForecast(
     'et0_fao_evapotranspiration',
   ].join(',');
 
+  const modelParam = modelId !== 'best_match' ? `&models=${encodeURIComponent(modelId)}` : '';
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(5)}&longitude=${lon.toFixed(5)}` +
     `&current=${currentVars}` +
     `&minutely_15=${minutely15Vars}` +
     `&hourly=${hourlyVars}` +
     `&daily=${dailyVars}` +
-    `&timezone=auto&forecast_days=16&forecast_minutely_15=96`;
+    `&timezone=auto&forecast_days=16&forecast_minutely_15=96${modelParam}`;
 
   return fetchJson<CoreForecastResponse>(url, 14000, signal);
 }
@@ -789,6 +913,7 @@ export async function streamWeatherBundle(
     onProgress: (state: StreamProgressState) => void;
     onBundleUpdate: (bundle: FullWeatherBundle) => void;
   },
+  modelId: ForecastModelId = 'best_match',
   signal?: AbortSignal
 ): Promise<FullWeatherBundle> {
   const { latitude: lat, longitude: lon } = location;
@@ -817,7 +942,7 @@ export async function streamWeatherBundle(
   emitProgress('core');
 
   // Fire ALL 7 endpoints simultaneously at t = 0ms!
-  const corePromise = fetchCoreForecast(lat, lon, signal);
+  const corePromise = fetchCoreForecast(lat, lon, modelId, signal);
   const aqPromise = fetchAirQuality(lat, lon, signal);
   const plPromise = fetchPressureLevels(lat, lon, signal);
   const mmPromise = fetchMultiModel(lat, lon, signal);
@@ -837,6 +962,7 @@ export async function streamWeatherBundle(
       elevation: forecast.elevation ?? location.elevation,
       timezone: forecast.timezone ?? location.timezone,
     },
+    modelId,
     forecast,
     pressureLevels: null,
     airQuality: null,
@@ -884,7 +1010,7 @@ export async function streamWeatherBundle(
   ]);
 
   if (!signal?.aborted) {
-    bundleCache.set(coordCacheKey(lat, lon), {
+    bundleCache.set(coordCacheKey(lat, lon, modelId), {
       bundle: currentBundle,
       cachedAt: Date.now(),
     });
