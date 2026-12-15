@@ -1,0 +1,440 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  MagnifyingGlass,
+  Crosshair,
+  SlidersHorizontal,
+  Key,
+  Star,
+  MapPin,
+  ArrowClockwise,
+  X,
+  Compass,
+} from '@phosphor-icons/react';
+import type { LocationPoint, UnitSettings } from '../../types/weather';
+import { searchLocations } from '../../services/openMeteo';
+import {
+  FEATURED_LOCATIONS,
+  formatCoordinatePair,
+  parseCoordinatesInput,
+} from '../../utils/weatherMeta';
+
+interface TopControlIslandProps {
+  currentLocation: LocationPoint;
+  favorites: LocationPoint[];
+  units: UnitSettings;
+  loading: boolean;
+  hasAnyApiKey: boolean;
+  onSelectLocation: (loc: LocationPoint) => void;
+  onSelectCoordinates: (lat: number, lon: number) => void;
+  onLocateMe: () => void;
+  onRefresh: () => void;
+  onChangeUnits: (next: UnitSettings) => void;
+  onOpenApiKeys: () => void;
+  onOpenRawMatrix: () => void;
+}
+
+const NAV_LINKS = [
+  { href: '#hero-deck', label: '实况穹顶' },
+  { href: '#map-deck', label: '多维图层' },
+  { href: '#forecast-deck', label: '时序预报' },
+  { href: '#upper-air-deck', label: '高空模型' },
+  { href: '#env-deck', label: '环境水文' },
+];
+
+export const TopControlIsland: React.FC<TopControlIslandProps> = ({
+  currentLocation,
+  favorites,
+  units,
+  loading,
+  hasAnyApiKey,
+  onSelectLocation,
+  onSelectCoordinates,
+  onLocateMe,
+  onRefresh,
+  onChangeUnits,
+  onOpenApiKeys,
+  onOpenRawMatrix,
+}) => {
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [unitsOpen, setUnitsOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<LocationPoint[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
+  const unitsBoxRef = useRef<HTMLDivElement | null>(null);
+
+  const parsedCoord = parseCoordinatesInput(query);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setSearchOpen(false);
+      }
+      if (unitsBoxRef.current && !unitsBoxRef.current.contains(e.target as Node)) {
+        setUnitsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, []);
+
+  useEffect(() => {
+    const q = query.trim();
+    if (!q || parseCoordinatesInput(q)) {
+      setResults([]);
+      setSearching(false);
+      return;
+    }
+    const timer = window.setTimeout(async () => {
+      setSearching(true);
+      const list = await searchLocations(q);
+      setResults(list);
+      setSearching(false);
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (parsedCoord) {
+      onSelectCoordinates(parsedCoord.lat, parsedCoord.lon);
+      setQuery('');
+      setSearchOpen(false);
+      return;
+    }
+    if (results.length > 0) {
+      onSelectLocation(results[0]);
+      setQuery('');
+      setSearchOpen(false);
+    }
+  };
+
+  return (
+    <header className="fixed top-4 left-0 right-0 z-50 px-3 sm:px-6 pointer-events-none">
+      <div className="mx-auto max-w-[1440px] pointer-events-auto">
+        <div className="fluid-island flex h-14 sm:h-[60px] items-center justify-between gap-2 sm:gap-4 rounded-full px-3 sm:px-4">
+          {/* Brand Monogram */}
+          <a
+            href="#hero-deck"
+            className="flex shrink-0 items-center gap-2.5 pr-1 group"
+            aria-label="AETHER 苍穹气象观测站"
+          >
+            <div className="relative flex h-9 w-9 items-center justify-center rounded-full bg-sky-400/15 ring-1 ring-sky-400/40 transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:scale-105">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="8.5" stroke="#38bdf8" strokeWidth="1.4" strokeOpacity="0.8" />
+                <ellipse cx="12" cy="12" rx="8.5" ry="3.4" stroke="#7dd3fc" strokeWidth="1.2" transform="rotate(-24 12 12)" />
+                <circle cx="12" cy="12" r="2.2" fill="#e0f2fe" />
+              </svg>
+            </div>
+            <div className="hidden xl:flex flex-col leading-none">
+              <span className="text-sm font-semibold tracking-wider text-white">AETHER</span>
+              <span className="text-[10px] font-mono tracking-widest text-sky-300/80">
+                苍穹气象观测站
+              </span>
+            </div>
+          </a>
+
+          {/* Omnibox Search + Exact Coordinate Input */}
+          <div ref={searchBoxRef} className="relative flex-1 max-w-md">
+            <form onSubmit={handleSubmit} className="relative flex items-center">
+              <MagnifyingGlass
+                size={16}
+                className="pointer-events-none absolute left-3.5 text-slate-400"
+              />
+              <input
+                type="text"
+                value={query}
+                onFocus={() => setSearchOpen(true)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setSearchOpen(true);
+                }}
+                placeholder={`搜索城市或输入经纬度 (当前: ${currentLocation.name})`}
+                aria-label="搜索城市或输入精确经纬度"
+                className="h-9 w-full rounded-full bg-white/6 pl-9 pr-16 text-xs sm:text-sm text-slate-100 placeholder:text-slate-400 ring-1 ring-white/10 transition focus:bg-slate-900/90 focus:outline-none focus:ring-sky-400/55"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="absolute right-9 rounded-full p-1 text-slate-400 hover:text-white"
+                  aria-label="清除输入"
+                >
+                  <X size={13} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onLocateMe}
+                title="使用浏览器 GPS 精确定位"
+                aria-label="GPS 定位"
+                className="absolute right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-sky-400/15 text-sky-300 transition hover:bg-sky-400/25 active:scale-95"
+              >
+                <Crosshair size={14} weight="bold" />
+              </button>
+            </form>
+
+            {/* Dropdown Panel */}
+            {searchOpen && (
+              <div className="absolute left-0 right-0 top-12 z-50 overflow-hidden rounded-2xl bg-[#070d1b]/95 p-2 backdrop-blur-2xl ring-1 ring-white/14 shadow-[0_28px_70px_rgba(0,0,0,0.85)]">
+                {/* Direct Coordinate Match */}
+                {parsedCoord && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectCoordinates(parsedCoord.lat, parsedCoord.lon);
+                      setQuery('');
+                      setSearchOpen(false);
+                    }}
+                    className="mb-1 flex w-full items-center justify-between rounded-xl bg-sky-400/18 px-3 py-2.5 text-left transition hover:bg-sky-400/26"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Compass size={18} className="text-sky-300" weight="duotone" />
+                      <div>
+                        <div className="text-xs font-semibold text-white">
+                          直接跳转至精确经纬度坐标
+                        </div>
+                        <div className="font-mono text-[11px] text-sky-200 tabular-nums">
+                          {formatCoordinatePair(parsedCoord.lat, parsedCoord.lon)}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-sky-400/25 px-2.5 py-0.5 text-[10px] font-medium text-sky-100">
+                      Enter 定位
+                    </span>
+                  </button>
+                )}
+
+                {/* Search Results */}
+                {query.trim() && !parsedCoord && (
+                  <div className="max-h-64 overflow-y-auto">
+                    {searching ? (
+                      <div className="px-3 py-4 text-center text-xs text-slate-400">
+                        正在检索 Open-Meteo 全球地名库...
+                      </div>
+                    ) : results.length > 0 ? (
+                      results.map((item) => (
+                        <button
+                          key={item.id ?? `${item.latitude}-${item.longitude}`}
+                          type="button"
+                          onClick={() => {
+                            onSelectLocation(item);
+                            setQuery('');
+                            setSearchOpen(false);
+                          }}
+                          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition hover:bg-white/8"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-medium text-white">
+                              {item.name}
+                            </div>
+                            <div className="truncate text-[11px] text-slate-400">
+                              {item.sublabel}
+                            </div>
+                          </div>
+                          <div className="ml-3 shrink-0 text-right font-mono text-[10px] text-slate-400 tabular-nums">
+                            <div>{item.latitude.toFixed(3)}°, {item.longitude.toFixed(3)}°</div>
+                            {item.elevation !== undefined && <div>海拔 {Math.round(item.elevation)}m</div>}
+                          </div>
+                        </button>
+                      ))
+                    ) : (
+                      <div className="px-3 py-4 text-center text-xs text-slate-400">
+                        未找到匹配城市。你也可以直接输入经纬度，例如 <code className="font-mono text-sky-300">39.9042, 116.4074</code>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Favorites & Featured Global Stations */}
+                {!query.trim() && (
+                  <div className="space-y-2 max-h-80 overflow-y-auto p-1">
+                    {favorites.length > 0 && (
+                      <div>
+                        <div className="px-2 pb-1 text-[10px] font-mono uppercase tracking-widest text-slate-400">
+                          已收藏观测点
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                          {favorites.map((fav) => (
+                            <button
+                              key={`${fav.latitude}-${fav.longitude}`}
+                              type="button"
+                              onClick={() => {
+                                onSelectLocation(fav);
+                                setSearchOpen(false);
+                              }}
+                              className="flex items-center gap-2 rounded-xl bg-white/4 px-2.5 py-2 text-left transition hover:bg-white/10"
+                            >
+                              <Star size={13} weight="fill" className="text-amber-400 shrink-0" />
+                              <div className="min-w-0">
+                                <div className="truncate text-xs font-medium text-white">{fav.name}</div>
+                                <div className="truncate font-mono text-[10px] text-slate-400 tabular-nums">
+                                  {fav.latitude.toFixed(2)}°, {fav.longitude.toFixed(2)}°
+                                </div>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div>
+                      <div className="px-2 pb-1 text-[10px] font-mono uppercase tracking-widest text-slate-400">
+                        全球精选气象基准站（含沿海海洋站点）
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                        {FEATURED_LOCATIONS.map((loc) => (
+                          <button
+                            key={loc.name}
+                            type="button"
+                            onClick={() => {
+                              onSelectLocation(loc);
+                              setSearchOpen(false);
+                            }}
+                            className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-left transition hover:bg-white/8"
+                          >
+                            <MapPin size={14} className="text-sky-400 shrink-0" weight="duotone" />
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-medium text-slate-100">{loc.name}</div>
+                              <div className="truncate text-[10px] text-slate-400">{loc.sublabel}</div>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Center Navigation Links (Single Line Desktop) */}
+          <nav className="hidden lg:flex items-center gap-1" aria-label="主导航">
+            {NAV_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className="whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/8 hover:text-white"
+              >
+                {link.label}
+              </a>
+            ))}
+          </nav>
+
+          {/* Utility Actions */}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {/* Refresh */}
+            <button
+              type="button"
+              onClick={onRefresh}
+              title="刷新实时气象数据"
+              aria-label="刷新实时气象数据"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/5 text-slate-300 ring-1 ring-white/10 transition hover:bg-white/10 hover:text-white active:scale-95"
+            >
+              <ArrowClockwise size={15} className={loading ? 'animate-spin text-sky-400' : ''} />
+            </button>
+
+            {/* Units Dropdown */}
+            <div ref={unitsBoxRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setUnitsOpen((o) => !o)}
+                className="flex h-9 items-center gap-1.5 rounded-full bg-white/5 px-3 text-xs font-mono text-slate-200 ring-1 ring-white/10 transition hover:bg-white/10 active:scale-95"
+                title="气象单位与全量指标"
+              >
+                <SlidersHorizontal size={14} className="text-sky-400" />
+                <span className="hidden sm:inline">°{units.temp}</span>
+              </button>
+
+              {unitsOpen && (
+                <div className="absolute right-0 top-12 z-50 w-64 rounded-2xl bg-[#070d1b]/95 p-3.5 backdrop-blur-2xl ring-1 ring-white/14 shadow-[0_24px_60px_rgba(0,0,0,0.85)] space-y-3 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400">温度单位</span>
+                    <div className="inline-flex rounded-full bg-white/6 p-0.5">
+                      {(['C', 'F'] as const).map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => onChangeUnits({ ...units, temp: t })}
+                          className={`rounded-full px-2.5 py-1 font-mono ${
+                            units.temp === t ? 'bg-sky-400/25 text-sky-200' : 'text-slate-400'
+                          }`}
+                        >
+                          °{t}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400">风速单位</span>
+                    <div className="inline-flex rounded-full bg-white/6 p-0.5">
+                      {([
+                        ['kmh', 'km/h'],
+                        ['ms', 'm/s'],
+                        ['kt', 'kt'],
+                      ] as const).map(([id, lbl]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => onChangeUnits({ ...units, wind: id })}
+                          className={`rounded-full px-2 py-1 font-mono ${
+                            units.wind === id ? 'bg-sky-400/25 text-sky-200' : 'text-slate-400'
+                          }`}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400">气压单位</span>
+                    <div className="inline-flex rounded-full bg-white/6 p-0.5">
+                      {(['hPa', 'mmHg'] as const).map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => onChangeUnits({ ...units, pressure: p })}
+                          className={`rounded-full px-2.5 py-1 font-mono ${
+                            units.pressure === p ? 'bg-sky-400/25 text-sky-200' : 'text-slate-400'
+                          }`}
+                        >
+                          {p}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="border-t border-white/10 pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUnitsOpen(false);
+                        onOpenRawMatrix();
+                      }}
+                      className="w-full rounded-xl bg-white/6 py-2 text-center font-medium text-sky-300 transition hover:bg-sky-400/18"
+                    >
+                      查看全量原始 API 指标矩阵
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* External API Keys Drawer CTA */}
+            <button
+              type="button"
+              onClick={onOpenApiKeys}
+              className="group flex h-9 items-center gap-1.5 rounded-full bg-sky-400/18 px-3.5 text-xs font-medium text-sky-100 ring-1 ring-sky-400/40 transition hover:bg-sky-400/28 active:scale-[0.98]"
+            >
+              <Key size={14} weight="duotone" className="text-sky-300" />
+              <span className="hidden md:inline whitespace-nowrap">扩展 API</span>
+              {hasAnyApiKey && (
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+};
