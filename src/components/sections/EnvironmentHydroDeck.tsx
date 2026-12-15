@@ -18,9 +18,12 @@ import {
 } from '../../utils/weatherMeta';
 import { EChartBox } from '../common/EChartBox';
 
+import type { WeatherModuleKey } from '../../services/openMeteo';
+
 interface EnvironmentHydroDeckProps {
   bundle: FullWeatherBundle;
   units: UnitSettings;
+  pendingModules?: WeatherModuleKey[];
   onSelectLocation: (loc: LocationPoint) => void;
 }
 
@@ -48,10 +51,12 @@ const COASTAL_PRESETS: LocationPoint[] = [
 export const EnvironmentHydroDeck: React.FC<EnvironmentHydroDeckProps> = ({
   bundle,
   units,
+  pendingModules = [],
   onSelectLocation,
 }) => {
   const [activeTab, setActiveTab] = useState<EnvTabId>('aqi');
   const { forecast, airQuality, marine, flood, historical } = bundle;
+  const isPending = (key: WeatherModuleKey) => pendingModules.includes(key);
 
   const currentHourIdx = useMemo(() => {
     const prefix = forecast.current.time.slice(0, 13);
@@ -696,7 +701,11 @@ export const EnvironmentHydroDeck: React.FC<EnvironmentHydroDeckProps> = ({
               </div>
 
               {/* 72h AQI Chart */}
-              {aqiChartOption && <EChartBox option={aqiChartOption} height={275} />}
+              {aqiChartOption ? (
+                <EChartBox option={aqiChartOption} height={275} />
+              ) : isPending('airQuality') ? (
+                <div className="h-[275px] w-full rounded-2xl skeleton-shimmer" />
+              ) : null}
             </div>
           )}
 
@@ -776,7 +785,16 @@ export const EnvironmentHydroDeck: React.FC<EnvironmentHydroDeckProps> = ({
           {/* TAB 4: MARINE & SWELL */}
           {activeTab === 'marine' && (
             <div className="space-y-6">
-              {marine?.available && marine.current ? (
+              {isPending('marine') && !marine ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                    {Array.from({ length: 6 }).map((_, i) => (
+                      <div key={i} className="h-24 rounded-xl skeleton-shimmer" />
+                    ))}
+                  </div>
+                  <div className="h-[300px] w-full rounded-2xl skeleton-shimmer" />
+                </div>
+              ) : marine?.available && marine.current ? (
                 <>
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                     {[
@@ -854,7 +872,16 @@ export const EnvironmentHydroDeck: React.FC<EnvironmentHydroDeckProps> = ({
           {/* TAB 5: RIVER FLOOD HYDROLOGY */}
           {activeTab === 'flood' && (
             <div className="space-y-5">
-              {flood?.available && flood.daily ? (
+              {isPending('flood') && !flood ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <div key={i} className="h-20 rounded-xl skeleton-shimmer" />
+                    ))}
+                  </div>
+                  <div className="h-[300px] w-full rounded-2xl skeleton-shimmer" />
+                </div>
+              ) : flood?.available && flood.daily ? (
                 <>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {[
@@ -885,7 +912,12 @@ export const EnvironmentHydroDeck: React.FC<EnvironmentHydroDeckProps> = ({
           {/* TAB 6: HISTORICAL ARCHIVE COMPARISON */}
           {activeTab === 'history' && (
             <div className="space-y-5">
-              {historyOption ? (
+              {isPending('historical') && !historical ? (
+                <div className="space-y-4">
+                  <div className="h-16 w-full rounded-2xl skeleton-shimmer" />
+                  <div className="h-[310px] w-full rounded-2xl skeleton-shimmer" />
+                </div>
+              ) : historyOption ? (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-950/50 px-5 py-3.5 ring-1 ring-white/8">
                     <div>

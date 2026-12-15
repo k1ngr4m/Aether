@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { WarningCircle, Code, Key, ArrowClockwise } from '@phosphor-icons/react';
 import type {
   ExternalApiKeys,
@@ -7,7 +7,12 @@ import type {
   SceneOverride,
   UnitSettings,
 } from './types/weather';
-import { fetchFullWeatherBundle, reverseGeocode } from './services/openMeteo';
+import {
+  getCachedWeatherBundle,
+  reverseGeocode,
+  streamWeatherBundle,
+  type StreamProgressState,
+} from './services/openMeteo';
 import { FEATURED_LOCATIONS, resolveEffectiveScene } from './utils/weatherMeta';
 import { WeatherSky3D } from './components/three/WeatherSky3D';
 import { TopControlIsland } from './components/nav/TopControlIsland';
@@ -18,6 +23,7 @@ import { UpperAirAndModels } from './components/sections/UpperAirAndModels';
 import { EnvironmentHydroDeck } from './components/sections/EnvironmentHydroDeck';
 import { ApiKeysDrawer } from './components/modals/ApiKeysDrawer';
 import { RawTelemetryModal } from './components/modals/RawTelemetryModal';
+import { TransitionLoader } from './components/common/TransitionLoader';
 
 const STORAGE_KEYS = {
   favorites: 'aether_weather_favorites_v1',
@@ -38,6 +44,14 @@ const DEFAULT_API_KEYS: ExternalApiKeys = {
   mapbox: '',
   qweather: '',
   waqi: '',
+};
+
+const IDLE_PROGRESS: StreamProgressState = {
+  phase: 'idle',
+  completed: 0,
+  total: 7,
+  pending: [],
+  targetName: '',
 };
 
 function loadJson<T>(key: string, fallback: T): T {
@@ -84,10 +98,23 @@ function getInitialLocation(): LocationPoint {
   return FEATURED_LOCATIONS[0];
 }
 
+function persistLocationUrl(loc: LocationPoint) {
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.lastLocation, JSON.stringify(loc));
+    const url = new URL(window.location.href);
+    url.searchParams.set('lat', loc.latitude.toFixed(4));
+    url.searchParams.set('lon', loc.longitude.toFixed(4));
+    url.searchParams.set('name', loc.name);
+    window.history.replaceState({}, '', url.toString());
+  } catch {
+    // ignore storage/history errors
+  }
+}
+
 export function App() {
   const [location, setLocation] = useState<LocationPoint>(getInitialLocation);
   const [bundle, setBundle] = useState<FullWeatherBundle | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [streamProgress, setStreamProgress] = useState<StreamProgressState>(IDLE_PROGRESS);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -105,58 +132,144 @@ export function App() {
   const [apiDrawerOpen, setApiDrawerOpen] = useState(false);
   const [rawModalOpen, setRawModalOpen] = useState(false);
 
+  const activeAbortRef = useRef<AbortController | null>(null);
+
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     window.setTimeout(() => {
       setToast((cur) => (cur === msg ? null : cur));
-    }, 3400);
+    }, 3000);
   }, []);
 
-  const loadWeatherForLocation = useCallback(async (loc: LocationPoint) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await fetchFullWeatherBundle(loc);
-      setBundle(data);
-      setLocation(data.location);
-      try {
-        window.localStorage.setItem(STORAGE_KEYS.lastLocation, JSON.stringify(data.location));
-        const url = new URL(window.location.href);
-        url.searchParams.set('lat', data.location.latitude.toFixed(4));
-        url.searchParams.set('lon', data.location.longitude.toFixed(4));
-        url.searchParams.set('name', data.location.name);
-        window.history.replaceState({}, '', url.toString());
-      } catch {
-        // ignore history errors
+  const loadWeatherForLocation = useCallback(
+    async (loc: LocationPoint, options?: { forceRefresh?: boolean }) => {
+      // Cancel any previous in-flight location switch immediately
+      activeAbortRef.current?.abort();
+      const controller = new AbortController();
+      activeAbortRef.current = controller;
+
+      setError(null);
+      setLocation(loc);
+
+      // Instant 0ms SWR Cache Hit!
+      if (!options?.forceRefresh) {
+        const cached = getCachedWeatherBundle(loc.latitude, loc.longitude);
+        if (cached) {
+          const mergedLoc: LocationPoint = {
+            ...cached.bundle.location,
+            name: loc.name || cached.bundle.location.name,
+            sublabel: loc.sublabel || cached.bundle.location.sublabel,
+          };
+          setBundle({ ...cached.bundle, location: mergedLoc });
+          setLocation(mergedLoc);
+          persistLocationUrl(mergedLoc);
+          if (cached.isFresh) {
+            setStreamProgress(IDLE_PROGRESS);
+            return;
+          }
+        }
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '气象接口请求失败，请检查网络或稍后重试');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+
+      try {
+        await streamWeatherBundle(
+          loc,
+          {
+            onProgress: (p) => {
+              if (!controller.signal.aborted) {
+                setStreamProgress(p);
+              }
+            },
+            onBundleUpdate: (partial) => {
+              if (controller.signal.aborted) return;
+              setBundle((prev) => {
+                // Preserve reverse-geocoded place name if it resolved concurrently
+                const latestName =
+                  prev &&
+                  Math.abs(prev.location.latitude - partial.location.latitude) < 0.002 &&
+                  Math.abs(prev.location.longitude - partial.location.longitude) < 0.002 &&
+                  !prev.location.name.startsWith('坐标 ') &&
+                  partial.location.name.startsWith('坐标 ')
+                    ? prev.location
+                    : partial.location;
+                const nextBundle = { ...partial, location: latestName };
+                setLocation(latestName);
+                persistLocationUrl(latestName);
+                return nextBundle;
+              });
+            },
+          },
+          controller.signal
+        );
+      } catch (err) {
+        if ((err as Error)?.name === 'AbortError') return;
+        setStreamProgress(IDLE_PROGRESS);
+        setError(err instanceof Error ? err.message : '气象接口请求失败，请检查网络或稍后重试');
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     loadWeatherForLocation(location);
+    return () => {
+      activeAbortRef.current?.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSelectLocation = useCallback(
     (loc: LocationPoint) => {
-      setLocation(loc);
       loadWeatherForLocation(loc);
     },
     [loadWeatherForLocation]
   );
 
+  // Fire weather streaming AND reverse geocoding in parallel (zero waterfall!)
   const handleSelectCoordinates = useCallback(
-    async (lat: number, lon: number) => {
-      showToast(`正在解析坐标 ${lat.toFixed(4)}°, ${lon.toFixed(4)}° 的全维度气象数据...`);
-      const resolved = await reverseGeocode(lat, lon);
-      setLocation(resolved);
-      loadWeatherForLocation(resolved);
+    (lat: number, lon: number) => {
+      const placeholderLoc: LocationPoint = {
+        name: `坐标 ${lat.toFixed(3)}°, ${lon.toFixed(3)}°`,
+        sublabel: '正在解析地名与高程...',
+        latitude: lat,
+        longitude: lon,
+      };
+      loadWeatherForLocation(placeholderLoc);
+      const signal = activeAbortRef.current?.signal;
+
+      reverseGeocode(lat, lon, signal).then((resolved) => {
+        if (signal?.aborted) return;
+        setLocation((cur) => {
+          if (Math.abs(cur.latitude - lat) > 0.002 || Math.abs(cur.longitude - lon) > 0.002) {
+            return cur;
+          }
+          const enriched = {
+            ...resolved,
+            elevation: cur.elevation ?? resolved.elevation,
+            timezone: cur.timezone ?? resolved.timezone,
+          };
+          persistLocationUrl(enriched);
+          return enriched;
+        });
+        setBundle((prev) => {
+          if (!prev) return prev;
+          if (
+            Math.abs(prev.location.latitude - lat) > 0.002 ||
+            Math.abs(prev.location.longitude - lon) > 0.002
+          ) {
+            return prev;
+          }
+          return {
+            ...prev,
+            location: {
+              ...resolved,
+              elevation: prev.location.elevation ?? resolved.elevation,
+              timezone: prev.location.timezone ?? resolved.timezone,
+            },
+          };
+        });
+      });
     },
-    [loadWeatherForLocation, showToast]
+    [loadWeatherForLocation]
   );
 
   const handleLocateMe = useCallback(() => {
@@ -223,6 +336,9 @@ export function App() {
     apiKeys.openWeatherMap || apiKeys.mapbox || apiKeys.qweather || apiKeys.waqi
   );
 
+  const isCoreSwitching = streamProgress.phase === 'core';
+  const isAnyLoading = streamProgress.phase !== 'idle';
+
   const activeScene = useMemo(() => {
     if (!bundle) return sceneOverride === 'auto' ? 'clear-day' : sceneOverride;
     const c = bundle.forecast.current;
@@ -238,6 +354,9 @@ export function App() {
 
   return (
     <div className="relative min-h-[100dvh] text-slate-100">
+      {/* Silky Top Liquid Progress Beam + Floating Atmospheric Sync Pill */}
+      <TransitionLoader progress={streamProgress} />
+
       {/* Real-Time Three.js 3D Atmospheric Sky Engine */}
       <WeatherSky3D
         sceneType={activeScene}
@@ -260,20 +379,24 @@ export function App() {
         currentLocation={location}
         favorites={favorites}
         units={units}
-        loading={loading}
+        loading={isAnyLoading}
         hasAnyApiKey={hasAnyApiKey}
         onSelectLocation={handleSelectLocation}
         onSelectCoordinates={handleSelectCoordinates}
         onLocateMe={handleLocateMe}
-        onRefresh={() => loadWeatherForLocation(location)}
+        onRefresh={() => loadWeatherForLocation(location, { forceRefresh: true })}
         onChangeUnits={handleSaveUnits}
         onOpenApiKeys={() => setApiDrawerOpen(true)}
         onOpenRawMatrix={() => setRawModalOpen(true)}
       />
 
-      {/* Transient Toast Pill */}
+      {/* Transient Toast Pill (offset above sync pill if both active) */}
       {toast && (
-        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-950/90 px-5 py-2.5 text-xs font-medium text-sky-200 backdrop-blur-xl ring-1 ring-sky-400/40 shadow-[0_16px_45px_rgba(0,0,0,0.8)]">
+        <div
+          className={`fixed left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-950/90 px-5 py-2.5 text-xs font-medium text-sky-200 backdrop-blur-xl ring-1 ring-sky-400/40 shadow-[0_16px_45px_rgba(0,0,0,0.8)] transition-all duration-300 ${
+            isAnyLoading ? 'bottom-20' : 'bottom-6'
+          }`}
+        >
           {toast}
         </div>
       )}
@@ -291,7 +414,7 @@ export function App() {
                   <p className="text-xs text-slate-300 leading-relaxed">{error}</p>
                   <button
                     type="button"
-                    onClick={() => loadWeatherForLocation(location)}
+                    onClick={() => loadWeatherForLocation(location, { forceRefresh: true })}
                     className="inline-flex items-center gap-1.5 rounded-full bg-sky-400/20 px-4 py-2 text-xs font-medium text-sky-100 ring-1 ring-sky-400/40 hover:bg-sky-400/30"
                   >
                     <ArrowClockwise size={14} /> 重新请求
@@ -302,8 +425,8 @@ export function App() {
           </div>
         )}
 
-        {/* Skeletal Loading State (matches Hero geometry) */}
-        {!bundle && loading && !error && (
+        {/* Skeletal Loading State on First Paint */}
+        {!bundle && isAnyLoading && !error && (
           <div className="pt-28 space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div className="lg:col-span-7 space-y-4">
@@ -324,9 +447,13 @@ export function App() {
           </div>
         )}
 
-        {/* Full Live Observatory Decks */}
+        {/* Full Live Observatory Decks (subtle GPU opacity transition during Phase-1 switch) */}
         {bundle && (
-          <>
+          <div
+            className={`space-y-16 md:space-y-20 transition-opacity duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+              isCoreSwitching ? 'opacity-65' : 'opacity-100'
+            }`}
+          >
             <HeroObservatory
               bundle={bundle}
               units={units}
@@ -352,11 +479,14 @@ export function App() {
               pressureLevels={bundle.pressureLevels}
               multiModel={bundle.multiModel}
               units={units}
+              loadingPressure={streamProgress.pending.includes('pressureLevels')}
+              loadingModels={streamProgress.pending.includes('multiModel')}
             />
 
             <EnvironmentHydroDeck
               bundle={bundle}
               units={units}
+              pendingModules={streamProgress.pending}
               onSelectLocation={handleSelectLocation}
             />
 
@@ -390,7 +520,7 @@ export function App() {
                 </button>
               </div>
             </footer>
-          </>
+          </div>
         )}
       </main>
 

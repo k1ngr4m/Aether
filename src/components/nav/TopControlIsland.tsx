@@ -86,14 +86,48 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
       setSearching(false);
       return;
     }
+
+    // 0ms instant local match across favorites & featured benchmark cities
+    const lower = q.toLowerCase();
+    const localPool = [...favorites, ...FEATURED_LOCATIONS];
+    const seen = new Set<string>();
+    const instantLocal = localPool.filter((item) => {
+      const k = `${item.latitude.toFixed(2)},${item.longitude.toFixed(2)}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return (
+        item.name.toLowerCase().includes(lower) ||
+        item.sublabel.toLowerCase().includes(lower)
+      );
+    });
+    if (instantLocal.length > 0) {
+      setResults(instantLocal);
+    }
+
+    const controller = new AbortController();
+    setSearching(true);
     const timer = window.setTimeout(async () => {
-      setSearching(true);
-      const list = await searchLocations(q);
-      setResults(list);
+      const list = await searchLocations(q, controller.signal);
+      if (controller.signal.aborted) return;
+      // Merge instant local matches first without duplicates
+      const merged = [...instantLocal];
+      for (const remote of list) {
+        const dup = merged.some(
+          (m) =>
+            Math.abs(m.latitude - remote.latitude) < 0.08 &&
+            Math.abs(m.longitude - remote.longitude) < 0.08
+        );
+        if (!dup) merged.push(remote);
+      }
+      setResults(merged);
       setSearching(false);
-    }, 280);
-    return () => window.clearTimeout(timer);
-  }, [query]);
+    }, 180);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, favorites]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -209,36 +243,45 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
                 {/* Search Results */}
                 {query.trim() && !parsedCoord && (
                   <div className="max-h-64 overflow-y-auto">
-                    {searching ? (
-                      <div className="px-3 py-4 text-center text-xs text-slate-400">
-                        正在检索 Open-Meteo 全球地名库...
+                    {searching && results.length === 0 ? (
+                      <div className="space-y-1.5 p-2">
+                        {[0, 1, 2].map((i) => (
+                          <div key={i} className="h-11 w-full rounded-xl skeleton-shimmer" />
+                        ))}
                       </div>
                     ) : results.length > 0 ? (
-                      results.map((item) => (
-                        <button
-                          key={item.id ?? `${item.latitude}-${item.longitude}`}
-                          type="button"
-                          onClick={() => {
-                            onSelectLocation(item);
-                            setQuery('');
-                            setSearchOpen(false);
-                          }}
-                          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition hover:bg-white/8"
-                        >
-                          <div className="min-w-0">
-                            <div className="truncate text-xs font-medium text-white">
-                              {item.name}
+                      <>
+                        {results.map((item) => (
+                          <button
+                            key={item.id ?? `${item.latitude}-${item.longitude}`}
+                            type="button"
+                            onClick={() => {
+                              onSelectLocation(item);
+                              setQuery('');
+                              setSearchOpen(false);
+                            }}
+                            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition hover:bg-white/8"
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-medium text-white">
+                                {item.name}
+                              </div>
+                              <div className="truncate text-[11px] text-slate-400">
+                                {item.sublabel}
+                              </div>
                             </div>
-                            <div className="truncate text-[11px] text-slate-400">
-                              {item.sublabel}
+                            <div className="ml-3 shrink-0 text-right font-mono text-[10px] text-slate-400 tabular-nums">
+                              <div>{item.latitude.toFixed(3)}°, {item.longitude.toFixed(3)}°</div>
+                              {item.elevation !== undefined && <div>海拔 {Math.round(item.elevation)}m</div>}
                             </div>
+                          </button>
+                        ))}
+                        {searching && (
+                          <div className="px-3 py-1.5 text-center text-[10px] font-mono text-sky-300/80">
+                            正在补充全球地名匹配...
                           </div>
-                          <div className="ml-3 shrink-0 text-right font-mono text-[10px] text-slate-400 tabular-nums">
-                            <div>{item.latitude.toFixed(3)}°, {item.longitude.toFixed(3)}°</div>
-                            {item.elevation !== undefined && <div>海拔 {Math.round(item.elevation)}m</div>}
-                          </div>
-                        </button>
-                      ))
+                        )}
+                      </>
                     ) : (
                       <div className="px-3 py-4 text-center text-xs text-slate-400">
                         未找到匹配城市。你也可以直接输入经纬度，例如 <code className="font-mono text-sky-300">39.9042, 116.4074</code>

@@ -23,6 +23,8 @@ interface UpperAirAndModelsProps {
   pressureLevels: PressureLevelsResponse | null;
   multiModel: MultiModelResponse | null;
   units: UnitSettings;
+  loadingPressure?: boolean;
+  loadingModels?: boolean;
 }
 
 type ModelMetric = 'temperature_2m' | 'precipitation' | 'wind_speed_10m' | 'pressure_msl';
@@ -38,6 +40,8 @@ export const UpperAirAndModels: React.FC<UpperAirAndModelsProps> = ({
   pressureLevels,
   multiModel,
   units,
+  loadingPressure = false,
+  loadingModels = false,
 }) => {
   const [soundingOffsetHours, setSoundingOffsetHours] = useState<0 | 12 | 24 | 48>(0);
   const [modelMetric, setModelMetric] = useState<ModelMetric>('temperature_2m');
@@ -285,6 +289,11 @@ export const UpperAirAndModels: React.FC<UpperAirAndModelsProps> = ({
 
             {soundingOption ? (
               <EChartBox option={soundingOption} height={275} />
+            ) : loadingPressure ? (
+              <div className="space-y-3 py-2">
+                <div className="h-[275px] w-full rounded-2xl skeleton-shimmer" />
+                <div className="h-28 w-full rounded-xl skeleton-shimmer" />
+              </div>
             ) : (
               <div className="flex h-[275px] items-center justify-center text-xs text-slate-500">
                 暂无等压面探空数据
@@ -376,6 +385,15 @@ export const UpperAirAndModels: React.FC<UpperAirAndModelsProps> = ({
 
             {multiModelOption ? (
               <EChartBox option={multiModelOption} height={275} />
+            ) : loadingModels ? (
+              <div className="space-y-3 py-2">
+                <div className="h-[275px] w-full rounded-2xl skeleton-shimmer" />
+                <div className="grid grid-cols-5 gap-2">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <div key={i} className="h-12 rounded-xl skeleton-shimmer" />
+                  ))}
+                </div>
+              </div>
             ) : (
               <div className="flex h-[275px] items-center justify-center text-xs text-slate-500">
                 暂无多模式集合数据
