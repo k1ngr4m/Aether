@@ -120,12 +120,12 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
             className="flex shrink-0 items-center gap-2.5 pr-1 group"
             aria-label="AETHER 苍穹气象观测站"
           >
-            <div className="relative flex h-9 w-9 items-center justify-center rounded-full bg-sky-400/15 ring-1 ring-sky-400/40 transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:scale-105">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <circle cx="12" cy="12" r="8.5" stroke="#38bdf8" strokeWidth="1.4" strokeOpacity="0.8" />
-                <ellipse cx="12" cy="12" rx="8.5" ry="3.4" stroke="#7dd3fc" strokeWidth="1.2" transform="rotate(-24 12 12)" />
-                <circle cx="12" cy="12" r="2.2" fill="#e0f2fe" />
-              </svg>
+            <div className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl ring-1 ring-sky-400/35 shadow-[0_0_20px_-6px_rgba(56,189,248,0.65)] transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:scale-105">
+              <img
+                src="/icon-squircle-128.png"
+                alt="Aether"
+                className="h-full w-full object-cover"
+              />
             </div>
             <div className="hidden xl:flex flex-col leading-none">
               <span className="text-sm font-semibold tracking-wider text-white">AETHER</span>

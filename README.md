@@ -2,13 +2,7 @@
 
 <br />
 
-<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="64" height="64" rx="18" fill="#071224"/>
-  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="17.25" stroke="#38BDF8" stroke-opacity="0.35" stroke-width="1.5"/>
-  <circle cx="32" cy="32" r="20" stroke="#38BDF8" stroke-width="2" stroke-opacity="0.85"/>
-  <ellipse cx="32" cy="32" rx="20" ry="7.8" stroke="#7DD3FC" stroke-width="1.6" transform="rotate(-24 32 32)"/>
-  <circle cx="32" cy="32" r="4.5" fill="#E0F2FE"/>
-</svg>
+<img src="./docs/brand/aether-icon.png" alt="Aether App Icon" width="112" height="112" />
 
 # AETHER · 苍穹气象观测站
 
