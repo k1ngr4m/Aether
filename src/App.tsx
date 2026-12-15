@@ -27,6 +27,7 @@ import { TransitionLoader } from './components/common/TransitionLoader';
 
 const STORAGE_KEYS = {
   favorites: 'aether_weather_favorites_v1',
+  history: 'aether_weather_history_v1',
   units: 'aether_weather_units_v1',
   apiKeys: 'aether_weather_apikeys_v1',
   lastLocation: 'aether_weather_last_loc_v1',
@@ -121,6 +122,9 @@ export function App() {
   const [favorites, setFavorites] = useState<LocationPoint[]>(() =>
     loadArray<LocationPoint>(STORAGE_KEYS.favorites, [])
   );
+  const [searchHistory, setSearchHistory] = useState<LocationPoint[]>(() =>
+    loadArray<LocationPoint>(STORAGE_KEYS.history, [])
+  );
   const [units, setUnits] = useState<UnitSettings>(() =>
     loadJson<UnitSettings>(STORAGE_KEYS.units, DEFAULT_UNITS)
   );
@@ -133,6 +137,52 @@ export function App() {
   const [rawModalOpen, setRawModalOpen] = useState(false);
 
   const activeAbortRef = useRef<AbortController | null>(null);
+
+  const recordHistory = useCallback((loc: LocationPoint) => {
+    setSearchHistory((prev) => {
+      const filtered = prev.filter(
+        (h) =>
+          !(
+            Math.abs(h.latitude - loc.latitude) < 0.02 &&
+            Math.abs(h.longitude - loc.longitude) < 0.02
+          )
+      );
+      const next = [loc, ...filtered].slice(0, 8);
+      try {
+        window.localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  }, []);
+
+  const handleRemoveHistoryItem = useCallback((loc: LocationPoint) => {
+    setSearchHistory((prev) => {
+      const next = prev.filter(
+        (h) =>
+          !(
+            Math.abs(h.latitude - loc.latitude) < 0.02 &&
+            Math.abs(h.longitude - loc.longitude) < 0.02
+          )
+      );
+      try {
+        window.localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  const handleClearHistory = useCallback(() => {
+    setSearchHistory([]);
+    try {
+      window.localStorage.removeItem(STORAGE_KEYS.history);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -219,9 +269,10 @@ export function App() {
 
   const handleSelectLocation = useCallback(
     (loc: LocationPoint) => {
+      recordHistory(loc);
       loadWeatherForLocation(loc);
     },
-    [loadWeatherForLocation]
+    [loadWeatherForLocation, recordHistory]
   );
 
   // Fire weather streaming AND reverse geocoding in parallel (zero waterfall!)
@@ -238,6 +289,7 @@ export function App() {
 
       reverseGeocode(lat, lon, signal).then((resolved) => {
         if (signal?.aborted) return;
+        recordHistory(resolved);
         setLocation((cur) => {
           if (Math.abs(cur.latitude - lat) > 0.002 || Math.abs(cur.longitude - lon) > 0.002) {
             return cur;
@@ -269,7 +321,7 @@ export function App() {
         });
       });
     },
-    [loadWeatherForLocation]
+    [loadWeatherForLocation, recordHistory]
   );
 
   const handleLocateMe = useCallback(() => {
@@ -378,11 +430,14 @@ export function App() {
       <TopControlIsland
         currentLocation={location}
         favorites={favorites}
+        searchHistory={searchHistory}
         units={units}
         loading={isAnyLoading}
         hasAnyApiKey={hasAnyApiKey}
         onSelectLocation={handleSelectLocation}
         onSelectCoordinates={handleSelectCoordinates}
+        onRemoveHistoryItem={handleRemoveHistoryItem}
+        onClearHistory={handleClearHistory}
         onLocateMe={handleLocateMe}
         onRefresh={() => loadWeatherForLocation(location, { forceRefresh: true })}
         onChangeUnits={handleSaveUnits}

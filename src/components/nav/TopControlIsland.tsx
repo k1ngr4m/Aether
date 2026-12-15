@@ -9,6 +9,8 @@ import {
   ArrowClockwise,
   X,
   Compass,
+  ClockCounterClockwise,
+  Trash,
 } from '@phosphor-icons/react';
 import type { LocationPoint, UnitSettings } from '../../types/weather';
 import { searchLocations } from '../../services/openMeteo';
@@ -21,11 +23,14 @@ import {
 interface TopControlIslandProps {
   currentLocation: LocationPoint;
   favorites: LocationPoint[];
+  searchHistory: LocationPoint[];
   units: UnitSettings;
   loading: boolean;
   hasAnyApiKey: boolean;
   onSelectLocation: (loc: LocationPoint) => void;
   onSelectCoordinates: (lat: number, lon: number) => void;
+  onRemoveHistoryItem: (loc: LocationPoint) => void;
+  onClearHistory: () => void;
   onLocateMe: () => void;
   onRefresh: () => void;
   onChangeUnits: (next: UnitSettings) => void;
@@ -44,11 +49,14 @@ const NAV_LINKS = [
 export const TopControlIsland: React.FC<TopControlIslandProps> = ({
   currentLocation,
   favorites,
+  searchHistory,
   units,
   loading,
   hasAnyApiKey,
   onSelectLocation,
   onSelectCoordinates,
+  onRemoveHistoryItem,
+  onClearHistory,
   onLocateMe,
   onRefresh,
   onChangeUnits,
@@ -87,9 +95,9 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
       return;
     }
 
-    // 0ms instant local match across favorites & featured benchmark cities
+    // 0ms instant local match across history, favorites & featured benchmark cities
     const lower = q.toLowerCase();
-    const localPool = [...favorites, ...FEATURED_LOCATIONS];
+    const localPool = [...searchHistory, ...favorites, ...FEATURED_LOCATIONS];
     const seen = new Set<string>();
     const instantLocal = localPool.filter((item) => {
       const k = `${item.latitude.toFixed(2)},${item.longitude.toFixed(2)}`;
@@ -127,7 +135,7 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query, favorites]);
+  }, [query, favorites, searchHistory]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -290,9 +298,63 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
                   </div>
                 )}
 
-                {/* Favorites & Featured Global Stations */}
+                {/* History, Favorites & Featured Global Stations */}
                 {!query.trim() && (
-                  <div className="space-y-2 max-h-80 overflow-y-auto p-1">
+                  <div className="space-y-3 max-h-80 overflow-y-auto p-1">
+                    {searchHistory.length > 0 && (
+                      <div>
+                        <div className="flex items-center justify-between px-2 pb-1.5">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-widest text-slate-400">
+                            <ClockCounterClockwise size={12} className="text-sky-400" />
+                            最近搜索记录
+                          </span>
+                          <button
+                            type="button"
+                            onClick={onClearHistory}
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] text-slate-400 transition hover:bg-white/8 hover:text-rose-300"
+                          >
+                            <Trash size={11} />
+                            清空
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 px-1">
+                          {searchHistory.map((item) => (
+                            <div
+                              key={`${item.latitude.toFixed(3)}-${item.longitude.toFixed(3)}`}
+                              className="group flex items-center rounded-full bg-white/[0.05] ring-1 ring-white/10 transition hover:bg-sky-400/15 hover:ring-sky-400/35"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onSelectLocation(item);
+                                  setSearchOpen(false);
+                                }}
+                                className="flex items-center gap-1.5 py-1 pl-2.5 pr-1.5 text-left"
+                              >
+                                <span className="max-w-[115px] truncate text-xs font-medium text-slate-100">
+                                  {item.name}
+                                </span>
+                                <span className="font-mono text-[9px] text-slate-400 tabular-nums">
+                                  {item.latitude.toFixed(1)}°,{item.longitude.toFixed(1)}°
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onRemoveHistoryItem(item);
+                                }}
+                                aria-label={`移除 ${item.name}`}
+                                className="mr-1 flex h-4 w-4 items-center justify-center rounded-full text-slate-500 transition hover:bg-white/12 hover:text-white"
+                              >
+                                <X size={10} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     {favorites.length > 0 && (
                       <div>
                         <div className="px-2 pb-1 text-[10px] font-mono uppercase tracking-widest text-slate-400">
