@@ -679,7 +679,7 @@ export async function reverseGeocode(
           informative?: Array<{ name?: string; description?: string }>;
         };
       }>(
-        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat.toFixed(5)}&longitude=${lon.toFixed(5)}&localityLanguage=zh`,
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat.toFixed(5)}&longitude=${lon.toFixed(5)}&localityLanguage=zh-Hans`,
         4000,
         signal
       ).catch(() => null),
