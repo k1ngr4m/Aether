@@ -668,7 +668,21 @@ export async function reverseGeocode(
   if (cached) return cached;
 
   try {
-    const [photon, elevRes] = await Promise.all([
+    const [bdc, photon, elevRes] = await Promise.all([
+      fetchJson<{
+        countryName?: string;
+        countryCode?: string;
+        principalSubdivision?: string;
+        city?: string;
+        locality?: string;
+        localityInfo?: {
+          informative?: Array<{ name?: string; description?: string }>;
+        };
+      }>(
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat.toFixed(5)}&longitude=${lon.toFixed(5)}&localityLanguage=zh`,
+        4000,
+        signal
+      ).catch(() => null),
       fetchJson<{
         features?: Array<{
           properties?: {
@@ -691,8 +705,37 @@ export async function reverseGeocode(
       ).catch(() => null),
     ]);
 
-    const props = photon?.features?.[0]?.properties;
     const elevation = elevRes?.elevation?.[0];
+
+    // 1. Prefer BigDataCloud (fast, CORS-friendly, accurate Chinese administrative names)
+    if (bdc) {
+      const country = bdc.countryName === '中华人民共和国' ? '中国' : bdc.countryName;
+      const primary =
+        bdc.locality ||
+        bdc.city ||
+        bdc.principalSubdivision ||
+        bdc.localityInfo?.informative?.find((item) => item.name)?.name;
+      if (primary) {
+        const secondaryParts = [country, bdc.principalSubdivision, bdc.city].filter(
+          (v, i, a): v is string => Boolean(v) && v !== primary && a.indexOf(v) === i
+        );
+        const result: LocationPoint = {
+          name: primary,
+          sublabel: secondaryParts.join(' · ') || '自定义坐标点',
+          country,
+          countryCode: bdc.countryCode,
+          admin1: bdc.principalSubdivision,
+          latitude: lat,
+          longitude: lon,
+          elevation,
+        };
+        if (!signal?.aborted) reverseGeocodeCache.set(key, result);
+        return result;
+      }
+    }
+
+    // 2. Fallback to Photon (OpenStreetMap)
+    const props = photon?.features?.[0]?.properties;
     if (props) {
       const primary = props.district || props.city || props.county || props.name || props.state;
       const secondaryParts = [props.country, props.state, props.city].filter(
@@ -709,7 +752,7 @@ export async function reverseGeocode(
           longitude: lon,
           elevation,
         };
-        reverseGeocodeCache.set(key, result);
+        if (!signal?.aborted) reverseGeocodeCache.set(key, result);
         return result;
       }
     }
@@ -721,7 +764,7 @@ export async function reverseGeocode(
       longitude: lon,
       elevation,
     };
-    reverseGeocodeCache.set(key, fallback);
+    if (!signal?.aborted) reverseGeocodeCache.set(key, fallback);
     return fallback;
   } catch {
     return {

@@ -112,9 +112,23 @@ function getInitialLocation(): LocationPoint {
   return FEATURED_LOCATIONS[0];
 }
 
+function isPlaceholderLocation(loc: LocationPoint): boolean {
+  return (
+    loc.name.startsWith('坐标 ') ||
+    loc.sublabel === '正在解析地名与高程...' ||
+    loc.sublabel === '自定义坐标观测点'
+  );
+}
+
+function isSameCoords(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): boolean {
+  return Math.abs(a.latitude - b.latitude) < 0.002 && Math.abs(a.longitude - b.longitude) < 0.002;
+}
+
 function persistLocationUrl(loc: LocationPoint) {
   try {
-    window.localStorage.setItem(STORAGE_KEYS.lastLocation, JSON.stringify(loc));
+    if (!isPlaceholderLocation(loc)) {
+      window.localStorage.setItem(STORAGE_KEYS.lastLocation, JSON.stringify(loc));
+    }
     const url = new URL(window.location.href);
     url.searchParams.set('lat', loc.latitude.toFixed(4));
     url.searchParams.set('lon', loc.longitude.toFixed(4));
@@ -150,6 +164,7 @@ export function App() {
   const [rawModalOpen, setRawModalOpen] = useState(false);
 
   const activeAbortRef = useRef<AbortController | null>(null);
+  const resolvedLocationRef = useRef<LocationPoint | null>(null);
 
   const recordHistory = useCallback((loc: LocationPoint) => {
     setSearchHistory((prev) => {
@@ -211,6 +226,12 @@ export function App() {
       const controller = new AbortController();
       activeAbortRef.current = controller;
 
+      if (!isPlaceholderLocation(loc)) {
+        resolvedLocationRef.current = loc;
+      } else if (resolvedLocationRef.current && !isSameCoords(resolvedLocationRef.current, loc)) {
+        resolvedLocationRef.current = null;
+      }
+
       setError(null);
       setLocation(loc);
 
@@ -218,11 +239,18 @@ export function App() {
       if (!options?.forceRefresh) {
         const cached = getCachedWeatherBundle(loc.latitude, loc.longitude);
         if (cached) {
+          const preferCachedName =
+            isPlaceholderLocation(loc) && !isPlaceholderLocation(cached.bundle.location);
           const mergedLoc: LocationPoint = {
             ...cached.bundle.location,
-            name: loc.name || cached.bundle.location.name,
-            sublabel: loc.sublabel || cached.bundle.location.sublabel,
+            name: preferCachedName ? cached.bundle.location.name : loc.name || cached.bundle.location.name,
+            sublabel: preferCachedName
+              ? cached.bundle.location.sublabel
+              : loc.sublabel || cached.bundle.location.sublabel,
           };
+          if (!isPlaceholderLocation(mergedLoc)) {
+            resolvedLocationRef.current = mergedLoc;
+          }
           setBundle({ ...cached.bundle, location: mergedLoc });
           setLocation(mergedLoc);
           persistLocationUrl(mergedLoc);
@@ -244,21 +272,23 @@ export function App() {
             },
             onBundleUpdate: (partial) => {
               if (controller.signal.aborted) return;
-              setBundle((prev) => {
-                // Preserve reverse-geocoded place name if it resolved concurrently
-                const latestName =
-                  prev &&
-                  Math.abs(prev.location.latitude - partial.location.latitude) < 0.002 &&
-                  Math.abs(prev.location.longitude - partial.location.longitude) < 0.002 &&
-                  !prev.location.name.startsWith('坐标 ') &&
-                  partial.location.name.startsWith('坐标 ')
-                    ? prev.location
-                    : partial.location;
-                const nextBundle = { ...partial, location: latestName };
-                setLocation(latestName);
-                persistLocationUrl(latestName);
-                return nextBundle;
-              });
+              // Always prefer a concurrently resolved reverse-geocoded place name over a placeholder
+              const resolved = resolvedLocationRef.current;
+              const latestLoc: LocationPoint =
+                resolved &&
+                isSameCoords(resolved, partial.location) &&
+                !isPlaceholderLocation(resolved) &&
+                isPlaceholderLocation(partial.location)
+                  ? {
+                      ...resolved,
+                      elevation: partial.location.elevation ?? resolved.elevation,
+                      timezone: partial.location.timezone ?? resolved.timezone,
+                    }
+                  : partial.location;
+
+              setBundle({ ...partial, location: latestLoc });
+              setLocation(latestLoc);
+              persistLocationUrl(latestLoc);
             },
           },
           controller.signal
@@ -272,25 +302,10 @@ export function App() {
     []
   );
 
-  useEffect(() => {
-    loadWeatherForLocation(location);
-    return () => {
-      activeAbortRef.current?.abort();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const handleSelectLocation = useCallback(
-    (loc: LocationPoint) => {
-      recordHistory(loc);
-      loadWeatherForLocation(loc);
-    },
-    [loadWeatherForLocation, recordHistory]
-  );
-
   // Fire weather streaming AND reverse geocoding in parallel (zero waterfall!)
   const handleSelectCoordinates = useCallback(
     (lat: number, lon: number) => {
+      resolvedLocationRef.current = null;
       const placeholderLoc: LocationPoint = {
         name: `坐标 ${lat.toFixed(3)}°, ${lon.toFixed(3)}°`,
         sublabel: '正在解析地名与高程...',
@@ -302,37 +317,58 @@ export function App() {
 
       reverseGeocode(lat, lon, signal).then((resolved) => {
         if (signal?.aborted) return;
+        resolvedLocationRef.current = resolved;
         recordHistory(resolved);
         setLocation((cur) => {
-          if (Math.abs(cur.latitude - lat) > 0.002 || Math.abs(cur.longitude - lon) > 0.002) {
+          if (!isSameCoords(cur, { latitude: lat, longitude: lon })) {
             return cur;
           }
-          const enriched = {
+          const enriched: LocationPoint = {
             ...resolved,
             elevation: cur.elevation ?? resolved.elevation,
             timezone: cur.timezone ?? resolved.timezone,
           };
+          resolvedLocationRef.current = enriched;
           persistLocationUrl(enriched);
           return enriched;
         });
         setBundle((prev) => {
           if (!prev) return prev;
-          if (
-            Math.abs(prev.location.latitude - lat) > 0.002 ||
-            Math.abs(prev.location.longitude - lon) > 0.002
-          ) {
+          if (!isSameCoords(prev.location, { latitude: lat, longitude: lon })) {
             return prev;
           }
+          const enriched: LocationPoint = {
+            ...resolved,
+            elevation: prev.location.elevation ?? resolved.elevation,
+            timezone: prev.location.timezone ?? resolved.timezone,
+          };
+          resolvedLocationRef.current = enriched;
           return {
             ...prev,
-            location: {
-              ...resolved,
-              elevation: prev.location.elevation ?? resolved.elevation,
-              timezone: prev.location.timezone ?? resolved.timezone,
-            },
+            location: enriched,
           };
         });
       });
+    },
+    [loadWeatherForLocation, recordHistory]
+  );
+
+  useEffect(() => {
+    if (isPlaceholderLocation(location)) {
+      handleSelectCoordinates(location.latitude, location.longitude);
+    } else {
+      loadWeatherForLocation(location);
+    }
+    return () => {
+      activeAbortRef.current?.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSelectLocation = useCallback(
+    (loc: LocationPoint) => {
+      recordHistory(loc);
+      loadWeatherForLocation(loc);
     },
     [loadWeatherForLocation, recordHistory]
   );
