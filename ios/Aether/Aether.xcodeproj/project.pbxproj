@@ -1,0 +1,591 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		072850C4F1CA4697E7157AD4 /* ApiSettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C65725F3B8B754679F0259F3 /* ApiSettingsSheet.swift */; };
+		093A0E7F8F4F0BDADF69BBCE /* QWeatherService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C567A685A6F2F2CAB673D7F /* QWeatherService.swift */; };
+		0E669FF52DFF77A56377495F /* OpenMeteoForecastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F14235BB9FF2E682F1E6BA32 /* OpenMeteoForecastView.swift */; };
+		12E903966745FA313FDA4752 /* WeatherMeta.swift in Sources */ = {isa = PBXBuildFile; fileRef = C48DBAC9629DB524CA6544E3 /* WeatherMeta.swift */; };
+		174A94217878D8C6E6EE743F /* RawTelemetrySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE7A55E66E9F55DBCF004954 /* RawTelemetrySheet.swift */; };
+		20D5AAFF6CC715F74897A7A2 /* WeatherModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 744554841718F2448C8BFE1F /* WeatherModels.swift */; };
+		2347D7988F701F2E82D26C2A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C11DF75652F9F9F4590D282A /* Assets.xcassets */; };
+		26490B6861989A22EFEF188B /* AetherApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81A2D25C4A8BB0554DA29151 /* AetherApp.swift */; };
+		363A1CD376D46FE999A30CB9 /* OpenMeteoDeepDeckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FABDD3FC1A8551BC8309A7A0 /* OpenMeteoDeepDeckView.swift */; };
+		3A076F59534E54C7BA4EA575 /* WeatherFieldEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47308E166F0F377B7638B6DE /* WeatherFieldEngine.swift */; };
+		410E9E358FA56BD430587830 /* AtmosphericSky.metal in Sources */ = {isa = PBXBuildFile; fileRef = A511BFB655DD3FFBD644B86D /* AtmosphericSky.metal */; };
+		522519E42062010535311567 /* AetherCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54CF2212E4BDDA1C95B8AB70 /* AetherCoreTests.swift */; };
+		5EB48C1FBD548667A116F633 /* ObservatoryRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 931819843E06AF0021591647 /* ObservatoryRootView.swift */; };
+		631E55C6CD82E2A2DD054B00 /* AtmosphericGlobe3DView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D36ECE9B96EC088822A1EA69 /* AtmosphericGlobe3DView.swift */; };
+		637A4ACF2AEBF217AC4E0C85 /* WeatherMapDeckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB9550EB0E19D4EC52A7E64D /* WeatherMapDeckView.swift */; };
+		63815989B33AC58EC272760C /* LocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4971F84818411ECAD21B706E /* LocationManager.swift */; };
+		72756EF7764ADB7BE2FBE767 /* AetherWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AC36B26035DA5DE9AC9C753 /* AetherWidget.swift */; };
+		7400A76F796EB98A0A93BFD2 /* WeatherSkyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 476FA49DED98AAA103323F0A /* WeatherSkyView.swift */; };
+		86B097F6B6C85A2F70F89EB9 /* ObservatoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 463C6D0128489DDC69467153 /* ObservatoryStore.swift */; };
+		888DB4DEA68AAE3C0DFCDF0D /* QWeatherForecastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93985F344F5FF8641EAC9631 /* QWeatherForecastView.swift */; };
+		89914C502317F142A4BD8915 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5736F266E81BAE51F88354B7 /* WidgetSnapshot.swift */; };
+		89AC63A7C2C8F600D93C02D7 /* OpenMeteoHeroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C70CCDFCAE048F96A6F625E /* OpenMeteoHeroView.swift */; };
+		A3555B5FCA13D081CF5538FD /* OpenMeteoService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 787C454ACF5D57D9B7CDF09A /* OpenMeteoService.swift */; };
+		AF440D55492ED52508AFD044 /* QWeatherModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B43B1682D186E854001A40F5 /* QWeatherModels.swift */; };
+		C0590EBF408E5D4AD40282F9 /* AetherDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = E17C1D52D02E0AE86DE68B34 /* AetherDesignSystem.swift */; };
+		C21124A928B500739D1DD5B8 /* QWeatherAstroGeoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 930C075B39D729E1B11C2ED6 /* QWeatherAstroGeoView.swift */; };
+		C7A79917DA857C248B5020BA /* CityManagerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69A118CDA576557D570AA4A1 /* CityManagerSheet.swift */; };
+		C7C91D7043E6320C1994C9E5 /* AetherWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 6925EE1073815221CAB7B4D1 /* AetherWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D4DDF8036DB52180CE151F19 /* QWeatherHeroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBFD8AFDDDB873FF3DFDC77D /* QWeatherHeroView.swift */; };
+		E5552993D98292F19B144586 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A70BA69BDDBAC53C3E656309 /* KeychainStore.swift */; };
+		EABCC112352F7FA1BB9AECAC /* QWeatherIndicesAirView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4370CC89E733B5340199F40F /* QWeatherIndicesAirView.swift */; };
+		FE1B02B59708628D2620674F /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5736F266E81BAE51F88354B7 /* WidgetSnapshot.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		0DD22CB6C2E8E29B0AF6C12D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 386D731279C9352A909F81E2 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3A6528E366039B7ADC677101;
+			remoteInfo = AetherWidgetExtension;
+		};
+		D36D33020B6BB89396BD1B34 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 386D731279C9352A909F81E2 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 46A53BF65463C15EF05B91CF;
+			remoteInfo = Aether;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		E71D9FA6A671D4C4200DC0DF /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C7C91D7043E6320C1994C9E5 /* AetherWidgetExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		209851195C7DCC4C2796E54A /* Aether.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Aether.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4370CC89E733B5340199F40F /* QWeatherIndicesAirView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = QWeatherIndicesAirView.swift; path = Aether/Features/QWeather/QWeatherIndicesAirView.swift; sourceTree = "<group>"; };
+		463C6D0128489DDC69467153 /* ObservatoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ObservatoryStore.swift; path = Aether/ViewModels/ObservatoryStore.swift; sourceTree = "<group>"; };
+		47308E166F0F377B7638B6DE /* WeatherFieldEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WeatherFieldEngine.swift; path = Aether/Features/Map/WeatherFieldEngine.swift; sourceTree = "<group>"; };
+		476FA49DED98AAA103323F0A /* WeatherSkyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WeatherSkyView.swift; path = Aether/Graphics/WeatherSkyView.swift; sourceTree = "<group>"; };
+		4971F84818411ECAD21B706E /* LocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocationManager.swift; path = Aether/Services/LocationManager.swift; sourceTree = "<group>"; };
+		4AC36B26035DA5DE9AC9C753 /* AetherWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AetherWidget.swift; path = AetherWidget/AetherWidget.swift; sourceTree = "<group>"; };
+		54CF2212E4BDDA1C95B8AB70 /* AetherCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AetherCoreTests.swift; path = AetherTests/AetherCoreTests.swift; sourceTree = "<group>"; };
+		5736F266E81BAE51F88354B7 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WidgetSnapshot.swift; path = Aether/Models/WidgetSnapshot.swift; sourceTree = "<group>"; };
+		6925EE1073815221CAB7B4D1 /* AetherWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AetherWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		69A118CDA576557D570AA4A1 /* CityManagerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CityManagerSheet.swift; path = Aether/Features/Shared/CityManagerSheet.swift; sourceTree = "<group>"; };
+		744554841718F2448C8BFE1F /* WeatherModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WeatherModels.swift; path = Aether/Models/WeatherModels.swift; sourceTree = "<group>"; };
+		787C454ACF5D57D9B7CDF09A /* OpenMeteoService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenMeteoService.swift; path = Aether/Services/OpenMeteoService.swift; sourceTree = "<group>"; };
+		7C70CCDFCAE048F96A6F625E /* OpenMeteoHeroView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenMeteoHeroView.swift; path = Aether/Features/OpenMeteo/OpenMeteoHeroView.swift; sourceTree = "<group>"; };
+		81A2D25C4A8BB0554DA29151 /* AetherApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AetherApp.swift; path = Aether/App/AetherApp.swift; sourceTree = "<group>"; };
+		8ED22C5DD70146098320DA84 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Aether/Info.plist; sourceTree = "<group>"; };
+		930C075B39D729E1B11C2ED6 /* QWeatherAstroGeoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = QWeatherAstroGeoView.swift; path = Aether/Features/QWeather/QWeatherAstroGeoView.swift; sourceTree = "<group>"; };
+		931819843E06AF0021591647 /* ObservatoryRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ObservatoryRootView.swift; path = Aether/App/ObservatoryRootView.swift; sourceTree = "<group>"; };
+		93985F344F5FF8641EAC9631 /* QWeatherForecastView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = QWeatherForecastView.swift; path = Aether/Features/QWeather/QWeatherForecastView.swift; sourceTree = "<group>"; };
+		9C567A685A6F2F2CAB673D7F /* QWeatherService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = QWeatherService.swift; path = Aether/Services/QWeatherService.swift; sourceTree = "<group>"; };
+		A0CE2A7581F943C3F6B0810F /* Aether.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = Aether.entitlements; path = Aether/Aether.entitlements; sourceTree = "<group>"; };
+		A511BFB655DD3FFBD644B86D /* AtmosphericSky.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; name = AtmosphericSky.metal; path = Aether/Graphics/AtmosphericSky.metal; sourceTree = "<group>"; };
+		A70BA69BDDBAC53C3E656309 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = KeychainStore.swift; path = Aether/Services/KeychainStore.swift; sourceTree = "<group>"; };
+		B43B1682D186E854001A40F5 /* QWeatherModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = QWeatherModels.swift; path = Aether/Models/QWeatherModels.swift; sourceTree = "<group>"; };
+		C11DF75652F9F9F4590D282A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Aether/Resources/Assets.xcassets; sourceTree = "<group>"; };
+		C48DBAC9629DB524CA6544E3 /* WeatherMeta.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WeatherMeta.swift; path = Aether/Utils/WeatherMeta.swift; sourceTree = "<group>"; };
+		C65725F3B8B754679F0259F3 /* ApiSettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ApiSettingsSheet.swift; path = Aether/Features/Shared/ApiSettingsSheet.swift; sourceTree = "<group>"; };
+		CE7A55E66E9F55DBCF004954 /* RawTelemetrySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RawTelemetrySheet.swift; path = Aether/Features/Shared/RawTelemetrySheet.swift; sourceTree = "<group>"; };
+		D36ECE9B96EC088822A1EA69 /* AtmosphericGlobe3DView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AtmosphericGlobe3DView.swift; path = Aether/Graphics/AtmosphericGlobe3DView.swift; sourceTree = "<group>"; };
+		E17C1D52D02E0AE86DE68B34 /* AetherDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AetherDesignSystem.swift; path = Aether/DesignSystem/AetherDesignSystem.swift; sourceTree = "<group>"; };
+		E20C48CCDE3A4DEB008964B5 /* AetherTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AetherTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E8A0B26CC3EF5AC2F894B0D5 /* AetherWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = AetherWidget.entitlements; path = AetherWidget/AetherWidget.entitlements; sourceTree = "<group>"; };
+		EB87A48514B66C45E0F0A3EC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = AetherWidget/Info.plist; sourceTree = "<group>"; };
+		EB9550EB0E19D4EC52A7E64D /* WeatherMapDeckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WeatherMapDeckView.swift; path = Aether/Features/Map/WeatherMapDeckView.swift; sourceTree = "<group>"; };
+		F14235BB9FF2E682F1E6BA32 /* OpenMeteoForecastView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenMeteoForecastView.swift; path = Aether/Features/OpenMeteo/OpenMeteoForecastView.swift; sourceTree = "<group>"; };
+		FABDD3FC1A8551BC8309A7A0 /* OpenMeteoDeepDeckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenMeteoDeepDeckView.swift; path = Aether/Features/OpenMeteo/OpenMeteoDeepDeckView.swift; sourceTree = "<group>"; };
+		FBFD8AFDDDB873FF3DFDC77D /* QWeatherHeroView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = QWeatherHeroView.swift; path = Aether/Features/QWeather/QWeatherHeroView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C86C06E737A2123D76E2FABB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F001BC2AF9EB5498B3360756 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F115AF690239BFBFCB7B4DE6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		29C2EFA77E872A07047CC5CE /* Aether */ = {
+			isa = PBXGroup;
+			children = (
+				81A2D25C4A8BB0554DA29151 /* AetherApp.swift */,
+				931819843E06AF0021591647 /* ObservatoryRootView.swift */,
+				E17C1D52D02E0AE86DE68B34 /* AetherDesignSystem.swift */,
+				47308E166F0F377B7638B6DE /* WeatherFieldEngine.swift */,
+				EB9550EB0E19D4EC52A7E64D /* WeatherMapDeckView.swift */,
+				FABDD3FC1A8551BC8309A7A0 /* OpenMeteoDeepDeckView.swift */,
+				F14235BB9FF2E682F1E6BA32 /* OpenMeteoForecastView.swift */,
+				7C70CCDFCAE048F96A6F625E /* OpenMeteoHeroView.swift */,
+				930C075B39D729E1B11C2ED6 /* QWeatherAstroGeoView.swift */,
+				93985F344F5FF8641EAC9631 /* QWeatherForecastView.swift */,
+				FBFD8AFDDDB873FF3DFDC77D /* QWeatherHeroView.swift */,
+				4370CC89E733B5340199F40F /* QWeatherIndicesAirView.swift */,
+				C65725F3B8B754679F0259F3 /* ApiSettingsSheet.swift */,
+				69A118CDA576557D570AA4A1 /* CityManagerSheet.swift */,
+				CE7A55E66E9F55DBCF004954 /* RawTelemetrySheet.swift */,
+				D36ECE9B96EC088822A1EA69 /* AtmosphericGlobe3DView.swift */,
+				476FA49DED98AAA103323F0A /* WeatherSkyView.swift */,
+				B43B1682D186E854001A40F5 /* QWeatherModels.swift */,
+				744554841718F2448C8BFE1F /* WeatherModels.swift */,
+				5736F266E81BAE51F88354B7 /* WidgetSnapshot.swift */,
+				A70BA69BDDBAC53C3E656309 /* KeychainStore.swift */,
+				4971F84818411ECAD21B706E /* LocationManager.swift */,
+				787C454ACF5D57D9B7CDF09A /* OpenMeteoService.swift */,
+				9C567A685A6F2F2CAB673D7F /* QWeatherService.swift */,
+				C48DBAC9629DB524CA6544E3 /* WeatherMeta.swift */,
+				463C6D0128489DDC69467153 /* ObservatoryStore.swift */,
+				A511BFB655DD3FFBD644B86D /* AtmosphericSky.metal */,
+				C11DF75652F9F9F4590D282A /* Assets.xcassets */,
+				8ED22C5DD70146098320DA84 /* Info.plist */,
+				A0CE2A7581F943C3F6B0810F /* Aether.entitlements */,
+			);
+			name = Aether;
+			sourceTree = "<group>";
+		};
+		4381E5991F45D3E239C51AB7 /* AetherWidget */ = {
+			isa = PBXGroup;
+			children = (
+				4AC36B26035DA5DE9AC9C753 /* AetherWidget.swift */,
+				EB87A48514B66C45E0F0A3EC /* Info.plist */,
+				E8A0B26CC3EF5AC2F894B0D5 /* AetherWidget.entitlements */,
+			);
+			name = AetherWidget;
+			sourceTree = "<group>";
+		};
+		4929953A09E65F075E2AC04C /* AetherTests */ = {
+			isa = PBXGroup;
+			children = (
+				54CF2212E4BDDA1C95B8AB70 /* AetherCoreTests.swift */,
+			);
+			name = AetherTests;
+			sourceTree = "<group>";
+		};
+		5151B46607EBC8890D8DFCC2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				209851195C7DCC4C2796E54A /* Aether.app */,
+				6925EE1073815221CAB7B4D1 /* AetherWidgetExtension.appex */,
+				E20C48CCDE3A4DEB008964B5 /* AetherTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		DF891E785808226D241F246E = {
+			isa = PBXGroup;
+			children = (
+				29C2EFA77E872A07047CC5CE /* Aether */,
+				4381E5991F45D3E239C51AB7 /* AetherWidget */,
+				4929953A09E65F075E2AC04C /* AetherTests */,
+				5151B46607EBC8890D8DFCC2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		3A6528E366039B7ADC677101 /* AetherWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3830FEBA1CBED008B7D01379 /* Build configuration list for PBXNativeTarget "AetherWidgetExtension" */;
+			buildPhases = (
+				85B53C7A615CCE39E04693F3 /* Sources */,
+				C86C06E737A2123D76E2FABB /* Frameworks */,
+				A0AD9CEC41780F670929E69C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AetherWidgetExtension;
+			productName = AetherWidgetExtension;
+			productReference = 6925EE1073815221CAB7B4D1 /* AetherWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		46A53BF65463C15EF05B91CF /* Aether */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 23746EFE221170E24101FE05 /* Build configuration list for PBXNativeTarget "Aether" */;
+			buildPhases = (
+				8682261519D15BD64A9E5D31 /* Sources */,
+				F001BC2AF9EB5498B3360756 /* Frameworks */,
+				E28FAD8F60ECDED9B4AD087A /* Resources */,
+				E71D9FA6A671D4C4200DC0DF /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D4A9F4575995553F848634DB /* PBXTargetDependency */,
+			);
+			name = Aether;
+			productName = Aether;
+			productReference = 209851195C7DCC4C2796E54A /* Aether.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B8D724C26DAE7B4DAEE6EB20 /* AetherTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D2BE3DDC22BFECC3C59645DA /* Build configuration list for PBXNativeTarget "AetherTests" */;
+			buildPhases = (
+				B6F43314D0693B2B792DAE17 /* Sources */,
+				F115AF690239BFBFCB7B4DE6 /* Frameworks */,
+				2BD6B9B82414E6AB1198F133 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6D0546F5923B0110C6BB2B63 /* PBXTargetDependency */,
+			);
+			name = AetherTests;
+			productName = AetherTests;
+			productReference = E20C48CCDE3A4DEB008964B5 /* AetherTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		386D731279C9352A909F81E2 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					3A6528E366039B7ADC677101 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					46A53BF65463C15EF05B91CF = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					B8D724C26DAE7B4DAEE6EB20 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = 46A53BF65463C15EF05B91CF;
+					};
+				};
+			};
+			buildConfigurationList = 3D29D9F3A882C4202964FB56 /* Build configuration list for PBXProject "Aether" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh_CN;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				zh_CN,
+				en,
+				Base,
+			);
+			mainGroup = DF891E785808226D241F246E;
+			productRefGroup = 5151B46607EBC8890D8DFCC2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				46A53BF65463C15EF05B91CF /* Aether */,
+				3A6528E366039B7ADC677101 /* AetherWidgetExtension */,
+				B8D724C26DAE7B4DAEE6EB20 /* AetherTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		2BD6B9B82414E6AB1198F133 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A0AD9CEC41780F670929E69C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E28FAD8F60ECDED9B4AD087A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2347D7988F701F2E82D26C2A /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		85B53C7A615CCE39E04693F3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				72756EF7764ADB7BE2FBE767 /* AetherWidget.swift in Sources */,
+				FE1B02B59708628D2620674F /* WidgetSnapshot.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8682261519D15BD64A9E5D31 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				26490B6861989A22EFEF188B /* AetherApp.swift in Sources */,
+				5EB48C1FBD548667A116F633 /* ObservatoryRootView.swift in Sources */,
+				C0590EBF408E5D4AD40282F9 /* AetherDesignSystem.swift in Sources */,
+				3A076F59534E54C7BA4EA575 /* WeatherFieldEngine.swift in Sources */,
+				637A4ACF2AEBF217AC4E0C85 /* WeatherMapDeckView.swift in Sources */,
+				363A1CD376D46FE999A30CB9 /* OpenMeteoDeepDeckView.swift in Sources */,
+				0E669FF52DFF77A56377495F /* OpenMeteoForecastView.swift in Sources */,
+				89AC63A7C2C8F600D93C02D7 /* OpenMeteoHeroView.swift in Sources */,
+				C21124A928B500739D1DD5B8 /* QWeatherAstroGeoView.swift in Sources */,
+				888DB4DEA68AAE3C0DFCDF0D /* QWeatherForecastView.swift in Sources */,
+				D4DDF8036DB52180CE151F19 /* QWeatherHeroView.swift in Sources */,
+				EABCC112352F7FA1BB9AECAC /* QWeatherIndicesAirView.swift in Sources */,
+				072850C4F1CA4697E7157AD4 /* ApiSettingsSheet.swift in Sources */,
+				C7A79917DA857C248B5020BA /* CityManagerSheet.swift in Sources */,
+				174A94217878D8C6E6EE743F /* RawTelemetrySheet.swift in Sources */,
+				631E55C6CD82E2A2DD054B00 /* AtmosphericGlobe3DView.swift in Sources */,
+				7400A76F796EB98A0A93BFD2 /* WeatherSkyView.swift in Sources */,
+				AF440D55492ED52508AFD044 /* QWeatherModels.swift in Sources */,
+				20D5AAFF6CC715F74897A7A2 /* WeatherModels.swift in Sources */,
+				89914C502317F142A4BD8915 /* WidgetSnapshot.swift in Sources */,
+				E5552993D98292F19B144586 /* KeychainStore.swift in Sources */,
+				63815989B33AC58EC272760C /* LocationManager.swift in Sources */,
+				A3555B5FCA13D081CF5538FD /* OpenMeteoService.swift in Sources */,
+				093A0E7F8F4F0BDADF69BBCE /* QWeatherService.swift in Sources */,
+				12E903966745FA313FDA4752 /* WeatherMeta.swift in Sources */,
+				86B097F6B6C85A2F70F89EB9 /* ObservatoryStore.swift in Sources */,
+				410E9E358FA56BD430587830 /* AtmosphericSky.metal in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B6F43314D0693B2B792DAE17 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				522519E42062010535311567 /* AetherCoreTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		6D0546F5923B0110C6BB2B63 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 46A53BF65463C15EF05B91CF /* Aether */;
+			targetProxy = D36D33020B6BB89396BD1B34 /* PBXContainerItemProxy */;
+		};
+		D4A9F4575995553F848634DB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3A6528E366039B7ADC677101 /* AetherWidgetExtension */;
+			targetProxy = 0DD22CB6C2E8E29B0AF6C12D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1C8D1750B636EF2A6AE91BF6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aether.weather.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Aether.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Aether";
+			};
+			name = Release;
+		};
+		45A51FDE45C8C9313F9CC216 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		754064D2901B6752E802BA06 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Aether/Aether.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = WA7U45K5KU;
+				INFOPLIST_FILE = Aether/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aether.weather;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		831F0B0E7AD0243B76867D45 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Aether/Aether.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = WA7U45K5KU;
+				INFOPLIST_FILE = Aether/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aether.weather;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		AAC481A5D9FF5736BACF4060 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aether.weather.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Aether.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Aether";
+			};
+			name = Debug;
+		};
+		B41A98AF27198927E7D6E695 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = AetherWidget/AetherWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = WA7U45K5KU;
+				INFOPLIST_FILE = AetherWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aether.weather.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		E3EBCBBFB33611052F1F254E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_TESTABILITY = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F98F082DAF35016006E80716 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = AetherWidget/AetherWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = WA7U45K5KU;
+				INFOPLIST_FILE = AetherWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.aether.weather.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		23746EFE221170E24101FE05 /* Build configuration list for PBXNativeTarget "Aether" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				754064D2901B6752E802BA06 /* Debug */,
+				831F0B0E7AD0243B76867D45 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		3830FEBA1CBED008B7D01379 /* Build configuration list for PBXNativeTarget "AetherWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B41A98AF27198927E7D6E695 /* Debug */,
+				F98F082DAF35016006E80716 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		3D29D9F3A882C4202964FB56 /* Build configuration list for PBXProject "Aether" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E3EBCBBFB33611052F1F254E /* Debug */,
+				45A51FDE45C8C9313F9CC216 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D2BE3DDC22BFECC3C59645DA /* Build configuration list for PBXNativeTarget "AetherTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AAC481A5D9FF5736BACF4060 /* Debug */,
+				1C8D1750B636EF2A6AE91BF6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 386D731279C9352A909F81E2 /* Project object */;
+}
