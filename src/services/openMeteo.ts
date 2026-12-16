@@ -72,6 +72,17 @@ export function setCachedWeatherBundle(bundle: FullWeatherBundle): void {
 
 export const FORECAST_MODELS: ForecastModelOption[] = [
   {
+    id: 'qweather',
+    name: '和风气象 QWeather',
+    shortName: '和风气象',
+    agency: '和风天气官方免费引擎',
+    resolution: '1–3 km 网格',
+    horizonDays: 7,
+    description: '全站切换为和风免费 API（实况/逐时/7日/5分降水/灾害预警/16项指数/多标AQI/天文/时光机）',
+    color: '#10b981',
+    badge: '和风',
+  },
+  {
     id: 'best_match',
     name: '自动择优融合',
     shortName: '自动择优',
@@ -80,7 +91,7 @@ export const FORECAST_MODELS: ForecastModelOption[] = [
     horizonDays: 16,
     description: '按经纬度自动匹配最高精度区域/全球模式，并无缝拼接至完整 16 天',
     color: '#38bdf8',
-    badge: '默认',
+    badge: '零Key',
   },
   {
     id: 'ecmwf_ifs',
@@ -168,12 +179,18 @@ export const FORECAST_MODELS: ForecastModelOption[] = [
   },
 ];
 
+export const QWEATHER_MODEL: ForecastModelOption = FORECAST_MODELS[0];
+
+export const OPEN_METEO_MODELS: ForecastModelOption[] = FORECAST_MODELS.filter(
+  (m) => m.id !== 'qweather'
+);
+
 export function isValidForecastModel(val: string | null | undefined): val is ForecastModelId {
   return Boolean(val && FORECAST_MODELS.some((m) => m.id === val));
 }
 
 export function getForecastModelMeta(modelId: ForecastModelId): ForecastModelOption {
-  return FORECAST_MODELS.find((m) => m.id === modelId) ?? FORECAST_MODELS[0];
+  return FORECAST_MODELS.find((m) => m.id === modelId) ?? FORECAST_MODELS[1];
 }
 
 export const NWP_MODELS = [

@@ -12,7 +12,7 @@ import {
   Cpu,
 } from '@phosphor-icons/react';
 import type { CoreForecastResponse, ForecastModelId, UnitSettings } from '../../types/weather';
-import { FORECAST_MODELS, getForecastModelMeta } from '../../services/openMeteo';
+import { OPEN_METEO_MODELS, QWEATHER_MODEL, getForecastModelMeta } from '../../services/openMeteo';
 import {
   convertTemp,
   convertWind,
@@ -565,13 +565,30 @@ export const ForecastExplorer: React.FC<ForecastExplorerProps> = ({
           </span>
         </div>
 
-        {/* Inline Quick Model Switcher Strip */}
+        {/* Inline Quick Provider + Open-Meteo Model Switcher Strip */}
         <div className="mb-4 flex items-center gap-1.5 overflow-x-auto pb-1">
           <span className="inline-flex shrink-0 items-center gap-1 pr-1 font-mono text-[11px] text-slate-400">
             <Cpu size={13} className="text-sky-400" />
-            模型切换
+            数据源
           </span>
-          {FORECAST_MODELS.map((m) => {
+          <button
+            type="button"
+            onClick={() => onChangeModel('qweather')}
+            title={`${QWEATHER_MODEL.name} · ${QWEATHER_MODEL.agency} (${QWEATHER_MODEL.resolution}, ${QWEATHER_MODEL.horizonDays}天)`}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-400 ring-1 ring-white/8 transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-emerald-400/12 hover:text-emerald-200 hover:ring-emerald-400/30"
+          >
+            <span
+              className="h-1.5 w-1.5 rounded-full shrink-0"
+              style={{ backgroundColor: QWEATHER_MODEL.color }}
+            />
+            <span>和风气象</span>
+          </button>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-sky-400/20 px-3 py-1.5 text-xs font-medium text-sky-100 ring-1 ring-sky-400/45">
+            <span className="h-1.5 w-1.5 rounded-full shrink-0 bg-sky-400" />
+            <span>Open-Meteo</span>
+          </span>
+          <span className="mx-1 h-4 w-px shrink-0 bg-white/12" aria-hidden="true" />
+          {OPEN_METEO_MODELS.map((m) => {
             const active = m.id === modelId;
             return (
               <button

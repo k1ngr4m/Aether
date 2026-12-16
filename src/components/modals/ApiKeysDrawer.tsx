@@ -356,7 +356,7 @@ export const ApiKeysDrawer: React.FC<ApiKeysDrawerProps> = ({
                 <CheckCircle size={16} weight="fill" /> 已保存至本地浏览器，正在同步数据
               </span>
             ) : (
-              <span className="text-xs text-slate-400">保存后和风观测台与地图扩展将立即生效</span>
+              <span className="text-xs text-slate-400">配置和风 Host 与 Key 后将自动默认切换为和风气象模式</span>
             )}
             <button
               type="submit"

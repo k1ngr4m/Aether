@@ -1075,6 +1075,69 @@ export async function qweatherFetchTimeMachine(
 }
 
 // ============================================================================
+// Weather Code -> WMO / Day-Night Mappers (for WeatherIcon & 3D Sky Engine)
+// ============================================================================
+
+export function isQWeatherNightCode(codeStr?: string | null): boolean {
+  const n = parseInt(String(codeStr ?? '100'), 10);
+  return (n >= 150 && n <= 153) || n === 350 || n === 351 || n === 456 || n === 457;
+}
+
+export function qweatherCodeToWmo(codeStr?: string | null): number {
+  const n = parseInt(String(codeStr ?? '100'), 10);
+  if (Number.isNaN(n)) return 0;
+  if (n === 100 || n === 150) return 0; // 晴
+  if (n === 102 || n === 152) return 1; // 少云
+  if (n === 101 || n === 103 || n === 151 || n === 153) return 2; // 多云 / 晴间多云
+  if (n === 104) return 3; // 阴
+  if (n === 302 || n === 303) return 95; // 雷阵雨
+  if (n === 304) return 96; // 雷阵雨伴冰雹
+  if (n === 300 || n === 350) return 80; // 阵雨
+  if (n === 301 || n === 351) return 81; // 强阵雨
+  if (n === 309) return 51; // 毛毛雨
+  if (n === 305 || n === 314 || n === 399) return 61; // 小雨
+  if (n === 306 || n === 315) return 63; // 中雨
+  if (n === 313) return 66; // 冻雨
+  if (n >= 307 && n <= 318) return 65; // 大雨/暴雨
+  if (n === 400 || n === 408 || n === 457 || n === 499) return 71; // 小雪
+  if (n === 401 || n === 404 || n === 405 || n === 406 || n === 409 || n === 456) return 73; // 中雪/雨夹雪
+  if (n === 402 || n === 403 || n === 407 || n === 410) return 75; // 大雪/暴雪
+  if (n >= 500 && n <= 515) return 45; // 雾/霾/扬沙
+  return 2;
+}
+
+/** Pure QWeather GeoAPI reverse geocode (zero Open-Meteo calls) */
+export async function qweatherReverseGeocode(
+  config: QWeatherConfig,
+  lat: number,
+  lon: number,
+  signal?: AbortSignal
+): Promise<LocationPoint> {
+  try {
+    const list = await qweatherCityLookup(config, fmtQwLonLat(lon, lat), {
+      number: 1,
+      signal,
+    });
+    if (list[0]) {
+      return {
+        ...mapQWeatherGeoToLocationPoint(list[0], 'qweather-city'),
+        latitude: lat,
+        longitude: lon,
+      };
+    }
+  } catch {
+    // fallback below
+  }
+  return {
+    name: `坐标 ${lat.toFixed(2)}°, ${lon.toFixed(2)}°`,
+    sublabel: '和风坐标观测点',
+    latitude: lat,
+    longitude: lon,
+    source: 'qweather-city',
+  };
+}
+
+// ============================================================================
 // Connection Self-Test (for ApiKeysDrawer)
 // ============================================================================
 

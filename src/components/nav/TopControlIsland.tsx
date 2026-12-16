@@ -18,7 +18,8 @@ import {
 import type { ForecastModelId, LocationPoint, UnitSettings } from '../../types/weather';
 import type { QWeatherConfig } from '../../types/qweather';
 import {
-  FORECAST_MODELS,
+  OPEN_METEO_MODELS,
+  QWEATHER_MODEL,
   getForecastModelMeta,
   searchLocations,
 } from '../../services/openMeteo';
@@ -53,13 +54,21 @@ interface TopControlIslandProps {
   onOpenRawMatrix: () => void;
 }
 
-const NAV_LINKS = [
+const OPEN_METEO_NAV_LINKS = [
   { href: '#hero-deck', label: '实况穹顶' },
-  { href: '#qweather-deck', label: '和风气象' },
   { href: '#map-deck', label: '多维图层' },
   { href: '#forecast-deck', label: '时序预报' },
   { href: '#upper-air-deck', label: '高空模型' },
   { href: '#env-deck', label: '环境水文' },
+];
+
+const QWEATHER_NAV_LINKS = [
+  { href: '#qw-hero-deck', label: '实况穹顶' },
+  { href: '#qw-forecast-deck', label: '时序预报' },
+  { href: '#qw-indices-deck', label: '预警指数' },
+  { href: '#qw-air-deck', label: '空气质量' },
+  { href: '#qw-astro-deck', label: '天文时光' },
+  { href: '#qw-geo-deck', label: '地理景区' },
 ];
 
 export const TopControlIsland: React.FC<TopControlIslandProps> = ({
@@ -92,8 +101,18 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
   const unitsBoxRef = useRef<HTMLDivElement | null>(null);
   const modelBoxRef = useRef<HTMLDivElement | null>(null);
+  const lastOpenMeteoModelRef = useRef<ForecastModelId>(
+    forecastModel !== 'qweather' ? forecastModel : 'best_match'
+  );
+
+  if (forecastModel !== 'qweather') {
+    lastOpenMeteoModelRef.current = forecastModel;
+  }
 
   const activeModel = getForecastModelMeta(forecastModel);
+  const isQWeatherMode = forecastModel === 'qweather';
+  const qwConfigured = isQWeatherConfigured(qweatherConfig);
+  const navLinks = isQWeatherMode ? QWEATHER_NAV_LINKS : OPEN_METEO_NAV_LINKS;
   const parsedCoord = parseCoordinatesInput(query);
 
   useEffect(() => {
@@ -139,16 +158,15 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
 
     const controller = new AbortController();
     setSearching(true);
-    const qwReady = isQWeatherConfigured(qweatherConfig);
     const timer = window.setTimeout(async () => {
-      const [qwList, omList] = await Promise.all([
-        qwReady ? searchQWeatherLocations(qweatherConfig, q, controller.signal) : Promise.resolve([]),
-        searchLocations(q, controller.signal),
-      ]);
+      // Strictly isolate search source: QWeather mode uses QWeather GeoAPI only; Open-Meteo mode uses Open-Meteo only
+      const remoteList =
+        isQWeatherMode && qwConfigured
+          ? await searchQWeatherLocations(qweatherConfig, q, controller.signal)
+          : await searchLocations(q, controller.signal);
       if (controller.signal.aborted) return;
-      // Merge instant local matches, then QWeather GeoAPI (high CN precision + scenic POIs), then Open-Meteo
       const merged = [...instantLocal];
-      for (const remote of [...qwList, ...omList]) {
+      for (const remote of remoteList) {
         const dup = merged.some(
           (m) =>
             Math.abs(m.latitude - remote.latitude) < 0.05 &&
@@ -165,7 +183,7 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query, favorites, searchHistory, qweatherConfig]);
+  }, [query, favorites, searchHistory, qweatherConfig, isQWeatherMode, qwConfigured]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -188,7 +206,7 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
         <div className="fluid-island flex h-14 sm:h-[60px] items-center justify-between gap-2 sm:gap-4 rounded-full px-3 sm:px-4">
           {/* Brand Monogram */}
           <a
-            href="#hero-deck"
+            href={isQWeatherMode ? '#qw-hero-deck' : '#hero-deck'}
             className="flex shrink-0 items-center gap-2.5 pr-1 group"
             aria-label="AETHER 苍穹气象观测站"
           >
@@ -458,7 +476,7 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
 
           {/* Center Navigation Links (Single Line Desktop) */}
           <nav className="hidden lg:flex items-center gap-1" aria-label="主导航">
-            {NAV_LINKS.map((link) => (
+            {navLinks.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
@@ -479,12 +497,18 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
                   setModelOpen((o) => !o);
                   setUnitsOpen(false);
                 }}
-                title={`当前数值预报模型：${activeModel.name}（点击切换）`}
-                aria-label="切换气象预报模型"
+                title={
+                  isQWeatherMode
+                    ? `当前数据源：${activeModel.name}（点击切换）`
+                    : `当前数据源：Open-Meteo · ${activeModel.name}（点击切换）`
+                }
+                aria-label="切换气象预报数据源与模型"
                 className={`flex h-9 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-xs font-medium ring-1 transition active:scale-95 ${
-                  forecastModel !== 'best_match'
-                    ? 'bg-sky-400/16 text-sky-100 ring-sky-400/40 hover:bg-sky-400/24'
-                    : 'bg-white/5 text-slate-200 ring-white/10 hover:bg-white/10'
+                  isQWeatherMode
+                    ? 'bg-emerald-400/18 text-emerald-100 ring-emerald-400/45 hover:bg-emerald-400/26'
+                    : forecastModel !== 'best_match'
+                      ? 'bg-sky-400/16 text-sky-100 ring-sky-400/40 hover:bg-sky-400/24'
+                      : 'bg-white/5 text-slate-200 ring-white/10 hover:bg-white/10'
                 }`}
               >
                 <span
@@ -504,69 +528,178 @@ export const TopControlIsland: React.FC<TopControlIslandProps> = ({
               </button>
 
               {modelOpen && (
-                <div className="absolute right-0 top-12 z-50 w-[332px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl bg-[#070d1b]/95 p-2.5 backdrop-blur-2xl ring-1 ring-white/14 shadow-[0_28px_70px_rgba(0,0,0,0.88)]">
+                <div className="absolute right-0 top-12 z-50 w-[348px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl bg-[#070d1b]/95 p-2.5 backdrop-blur-2xl ring-1 ring-white/14 shadow-[0_28px_70px_rgba(0,0,0,0.88)]">
                   <div className="flex items-center justify-between px-2 pb-2 border-b border-white/8">
                     <div>
-                      <div className="text-xs font-semibold text-white">数值气象预报模型</div>
+                      <div className="text-xs font-semibold text-white">气象预报数据源</div>
                       <div className="font-mono text-[10px] text-slate-400">
-                        切换实况 / 逐小时 / 多日预报数据源
+                        切换和风气象 / Open-Meteo 预报引擎
                       </div>
                     </div>
                     <span className="rounded-full bg-white/6 px-2 py-0.5 font-mono text-[10px] text-sky-300">
-                      {FORECAST_MODELS.length} 个模型
+                      2 大类
                     </span>
                   </div>
 
-                  <div className="mt-1.5 max-h-[380px] overflow-y-auto space-y-1 pr-0.5">
-                    {FORECAST_MODELS.map((m) => {
-                      const active = m.id === forecastModel;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => {
-                            onChangeModel(m.id);
-                            setModelOpen(false);
-                          }}
-                          className={`flex w-full items-start justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition ${
-                            active
-                              ? 'bg-sky-400/16 ring-1 ring-sky-400/40'
-                              : 'hover:bg-white/[0.06]'
+                  {/* Two Primary Provider Categories */}
+                  <div className="mt-2 grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChangeModel('qweather');
+                        setModelOpen(false);
+                      }}
+                      className={`flex flex-col items-start rounded-xl px-2.5 py-2.5 text-left transition ${
+                        isQWeatherMode
+                          ? 'bg-emerald-400/16 ring-1 ring-emerald-400/45'
+                          : 'bg-white/[0.03] ring-1 ring-white/8 hover:bg-white/[0.07]'
+                      }`}
+                    >
+                      <div className="flex w-full items-center justify-between gap-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className="h-2 w-2 rounded-full shrink-0"
+                            style={{ backgroundColor: QWEATHER_MODEL.color }}
+                          />
+                          <span className="text-xs font-semibold text-white truncate">
+                            和风气象
+                          </span>
+                        </div>
+                        {isQWeatherMode && (
+                          <Check size={13} weight="bold" className="shrink-0 text-emerald-300" />
+                        )}
+                      </div>
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <span
+                          className={`rounded-full px-1.5 py-0.2 font-mono text-[9px] ${
+                            qwConfigured
+                              ? 'bg-emerald-400/20 text-emerald-200'
+                              : 'bg-amber-400/20 text-amber-200'
                           }`}
                         >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className="h-2 w-2 rounded-full shrink-0"
-                                style={{ backgroundColor: m.color }}
-                              />
-                              <span className="text-xs font-semibold text-white truncate">
-                                {m.name}
-                              </span>
-                              {m.badge && (
-                                <span className="rounded-full bg-white/8 px-1.5 py-0.2 font-mono text-[9px] text-sky-200">
-                                  {m.badge}
-                                </span>
-                              )}
-                            </div>
-                            <div className="mt-0.5 text-[10px] text-slate-400 truncate">
-                              {m.agency} · {m.resolution}
-                            </div>
-                            <div className="mt-0.5 text-[10px] text-slate-500 line-clamp-1">
-                              {m.description}
-                            </div>
-                          </div>
+                          {qwConfigured ? '已配置' : '需配置Key'}
+                        </span>
+                        <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+                          {QWEATHER_MODEL.horizonDays}天
+                        </span>
+                      </div>
+                    </button>
 
-                          <div className="flex shrink-0 flex-col items-end gap-1 pt-0.5">
-                            <span className="rounded-md bg-white/6 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 tabular-nums">
-                              {m.horizonDays}天
-                            </span>
-                            {active && <Check size={13} weight="bold" className="text-sky-300" />}
-                          </div>
-                        </button>
-                      );
-                    })}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isQWeatherMode) {
+                          onChangeModel(lastOpenMeteoModelRef.current);
+                        }
+                      }}
+                      className={`flex flex-col items-start rounded-xl px-2.5 py-2.5 text-left transition ${
+                        !isQWeatherMode
+                          ? 'bg-sky-400/16 ring-1 ring-sky-400/45'
+                          : 'bg-white/[0.03] ring-1 ring-white/8 hover:bg-white/[0.07]'
+                      }`}
+                    >
+                      <div className="flex w-full items-center justify-between gap-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="h-2 w-2 rounded-full shrink-0 bg-sky-400" />
+                          <span className="text-xs font-semibold text-white truncate">
+                            Open-Meteo
+                          </span>
+                        </div>
+                        {!isQWeatherMode && (
+                          <Check size={13} weight="bold" className="shrink-0 text-sky-300" />
+                        )}
+                      </div>
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <span className="rounded-full bg-white/8 px-1.5 py-0.2 font-mono text-[9px] text-sky-200">
+                          零Key
+                        </span>
+                        <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+                          {OPEN_METEO_MODELS.length} 个模型
+                        </span>
+                      </div>
+                    </button>
                   </div>
+
+                  {/* QWeather Active Summary (no Open-Meteo sub-models shown) */}
+                  {isQWeatherMode ? (
+                    <div className="mt-2 rounded-xl bg-emerald-400/[0.08] px-3 py-2.5 ring-1 ring-emerald-400/20">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-emerald-200">
+                          {QWEATHER_MODEL.agency} · {QWEATHER_MODEL.resolution}
+                        </span>
+                        <span className="rounded-md bg-emerald-400/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200 tabular-nums">
+                          {QWEATHER_MODEL.horizonDays}天
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
+                        {QWEATHER_MODEL.description}
+                      </p>
+                    </div>
+                  ) : (
+                    /* Open-Meteo Sub-Models (only shown when Open-Meteo is selected) */
+                    <div className="mt-2.5 border-t border-white/8 pt-2">
+                      <div className="mb-1.5 flex items-center justify-between px-1.5">
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                          Open-Meteo 预报模型
+                        </span>
+                        <span className="font-mono text-[10px] text-sky-300/90">
+                          {OPEN_METEO_MODELS.length} 个模型
+                        </span>
+                      </div>
+                      <div className="max-h-[340px] overflow-y-auto space-y-1 pr-0.5">
+                        {OPEN_METEO_MODELS.map((m) => {
+                          const active = m.id === forecastModel;
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => {
+                                onChangeModel(m.id);
+                                setModelOpen(false);
+                              }}
+                              className={`flex w-full items-start justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left transition ${
+                                active
+                                  ? 'bg-sky-400/16 ring-1 ring-sky-400/40'
+                                  : 'hover:bg-white/[0.06]'
+                              }`}
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className="h-2 w-2 rounded-full shrink-0"
+                                    style={{ backgroundColor: m.color }}
+                                  />
+                                  <span className="text-xs font-semibold text-white truncate">
+                                    {m.name}
+                                  </span>
+                                  {m.badge && (
+                                    <span className="rounded-full bg-white/8 px-1.5 py-0.2 font-mono text-[9px] text-sky-200">
+                                      {m.badge}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="mt-0.5 text-[10px] text-slate-400 truncate">
+                                  {m.agency} · {m.resolution}
+                                </div>
+                                <div className="mt-0.5 text-[10px] text-slate-500 line-clamp-1">
+                                  {m.description}
+                                </div>
+                              </div>
+
+                              <div className="flex shrink-0 flex-col items-end gap-1 pt-0.5">
+                                <span className="rounded-md bg-white/6 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 tabular-nums">
+                                  {m.horizonDays}天
+                                </span>
+                                {active && (
+                                  <Check size={13} weight="bold" className="text-sky-300" />
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

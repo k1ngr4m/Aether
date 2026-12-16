@@ -57,6 +57,7 @@ export type WeatherMapLayerId =
 export type MapBaseStyleId = 'dark' | 'satellite' | 'amap';
 
 export type ForecastModelId =
+  | 'qweather'
   | 'best_match'
   | 'ecmwf_ifs'
   | 'ecmwf_ifs025'
